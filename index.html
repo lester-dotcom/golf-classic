@@ -1113,6 +1113,8 @@ function update(dt){
   if(GF)GF.t+=dt;
   if(phase==="aim"&&!drag&&canSave()){const sg=`${COURSE.id},${HI},${strokes},${ball.x.toFixed(2)},${ball.y.toFixed(2)},${PP?PP.cur:0}`;if(sg!==saveSig){saveSig=sg;saveRound("mid");}}
   if(LC){LC.t+=dt;if(phase==="flight"||phase==="roll")LC.trail.push({x:ball.x,y:ball.y,z:ball.h||0});if(LC.trail.length>140)LC.trail.shift();
+    const along=(ball.x-LC.L.x)*LC.d.x+(ball.y-LC.L.y)*LC.d.y,want=LC.mode==="side"?Math.max(0,along-6):Math.max(0,along-20);
+    LC.pan+=(want-LC.pan)*Math.min(1,dt*3.5);LC.C={x:LC.C0.x+LC.d.x*LC.pan,y:LC.C0.y+LC.d.y*LC.pan};
     if(LC.end==null&&(CU||(phase!=="flight"&&phase!=="roll")))LC.end=LC.t-(CU?0.35:0);if(LC.end!=null&&LC.t-LC.end>0.8)LC=null;}
   if(CU&&CU.end==null&&!CU.drop&&phase!=="roll")CU.end=CU.t;
   if(CU){CU.t+=dt;if(CU.drop)CU.drop.t+=dt;if((CU.end!=null&&CU.t-CU.end>0.9)||(CU.drop&&CU.drop.t>1.5))CU=null;}
@@ -1742,13 +1744,16 @@ function startLC(){
     let n={x:d.y,y:-d.x};if(tc({x:-n.x,y:-n.y})<tc(n))n={x:-n.x,y:-n.y};
     C={x:lx+d.x*10+n.x*34,y:ly+d.y*10+n.y*34};u={x:-n.x,y:-n.y};hc=5;}
   else{C={x:lx+d.x*34,y:ly+d.y*34};u={x:-d.x,y:-d.y};hc=4.5;}
-  const r={x:u.y,y:-u.x},cells=[],NR=46,NC=40,f0=3,f1=170;
-  for(let i=0;i<NR;i++){const fa=f0*Math.pow(f1/f0,i/NR),fb=f0*Math.pow(f1/f0,(i+1)/NR),hw=fb*0.62+4;
-    for(let j=0;j<NC;j++){const la=-hw+2*hw*j/NC,lb=-hw+2*hw*(j+1)/NC,P=(fw,lt)=>({x:C.x+u.x*fw+r.x*lt,y:C.y+u.y*fw+r.y*lt});
+  // the camera follows the ball once it lands (sideways for side view, backing away for reverse), so the ground is built wider than the first frame
+  const r={x:u.y,y:-u.x},cells=[],side=mode==="side",sg=Math.sign(d.x*r.x+d.y*r.y)||1,NR=46,NC=side?60:40,f0=3,f1=170,rows=[];
+  if(!side)for(let k=-75;k<f0;k+=5)rows.push([k,Math.min(f0,k+5)]);
+  for(let i=0;i<NR;i++)rows.push([f0*Math.pow(f1/f0,i/NR),f0*Math.pow(f1/f0,(i+1)/NR)]);
+  for(const [fa,fb] of rows){const hw=Math.abs(fb)*0.62+(side?4:14),lo=side&&sg<0?-hw-80:-hw,hi=side&&sg>0?hw+80:hw;
+    for(let j=0;j<NC;j++){const la=lo+(hi-lo)*j/NC,lb=lo+(hi-lo)*(j+1)/NC,P=(fw,lt)=>({x:C.x+u.x*fw+r.x*lt,y:C.y+u.y*fw+r.y*lt});
       const m=P((fa+fb)/2,(la+lb)/2),sf=surfaceAt(m.x,m.y);let col=SURFC(sf);
       if((sf==="fairway"||sf==="green")&&Math.floor(m.y/7)%2)col=shade(col,sf==="green"?6:9);
       cells.push({p:[P(fa,la),P(fa,lb),P(fb,lb),P(fb,la)],col});}}
-  LC={mode,C,u,r,hc,t:0,cells,trail:trail.map(q=>({x:q.x,y:q.y,z:q.h||0})),end:null};
+  LC={mode,C,C0:{...C},d,L:{x:lx,y:ly},pan:0,u,r,hc,t:0,cells,trail:trail.map(q=>({x:q.x,y:q.y,z:q.h||0})),end:null};
 }
 function shade(hex,a){const n=parseInt(hex.slice(1),16),c=v=>Math.max(0,Math.min(255,v+a));return`rgb(${c(n>>16)},${c(n>>8&255)},${c(n&255)})`;}
 function drawLandCam(){
@@ -1771,7 +1776,7 @@ function drawLandCam(){
   const hz=ctx.createLinearGradient(0,hy,0,hy+ph*0.12);hz.addColorStop(0,"rgba(255,255,255,.28)");hz.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=hz;ctx.fillRect(px,hy,pw,ph*0.12);
   // objects back to front: trees, flag, ball
   const obs=[];
-  for(const t of HOLE.trees){const p=proj(t.x,t.y,0);if(p&&p.fw>4&&p.fw<170&&Math.abs(p.lt)<p.fw*0.7+6)obs.push({fw:p.fw,draw:()=>tree3(t,p)});}
+  for(const t of HOLE.trees){const p=proj(t.x,t.y,0);if(p&&p.fw>14&&p.fw<170&&Math.abs(p.lt)<p.fw*0.7+6)obs.push({fw:p.fw,draw:()=>tree3(t,p)});}
   const pf=proj(HOLE.pin.x,HOLE.pin.y,0);if(pf)obs.push({fw:pf.fw,draw:()=>{const top=proj(HOLE.pin.x,HOLE.pin.y,2.8);ctx.strokeStyle="#f4ecd0";ctx.lineWidth=Math.max(1.2,0.05*pf.k);ctx.beginPath();ctx.moveTo(pf.x,pf.y);ctx.lineTo(top.x,top.y);ctx.stroke();
     ctx.fillStyle="#e8523f";ctx.beginPath();ctx.moveTo(top.x,top.y);ctx.lineTo(top.x+Math.max(6,0.9*pf.k),top.y+Math.max(3,0.3*pf.k));ctx.lineTo(top.x,top.y+Math.max(6,0.6*pf.k));ctx.fill();
     ctx.fillStyle="#1d1d1f";ctx.beginPath();ctx.ellipse(pf.x,pf.y,Math.max(2,0.25*pf.k),Math.max(1,0.25*pf.k*hc/pf.fw),0,0,7);ctx.fill();}});
