@@ -2115,6 +2115,7 @@ function mainMenu(){
     <button class="mtile" id="mCar"><span class="ic">🏅</span><b>Career</b><span>${PF.car&&!PF.car.done?(()=>{const tb=careerTable(),me=tb.find(r=>r.me);return `Season ${PF.car.season} · ${ordn(me.rank)} · ${me.pts} pts`;})():"Season calendar, rival, trophies"}</span></button>
     <button class="mtile" id="mPass"><span class="ic">👨‍👩‍👧</span><b>Pass &amp; play</b><span>2 to 4 on one phone</span></button>
    </div>
+   <button id="mPaste" style="display:block;margin:10px auto 0;background:none;border:0;color:#9fb0d0;font-size:12.5px;font-weight:700;text-decoration:underline">📋 Paste a friend's link</button>
    <div class="mbar">
     <button id="mPlayer"><span class="ic">🏌️</span>Player${PF.points?`<i class="bd">${PF.points}</i>`:""}</button>
     <button id="mShop"><span class="ic">🛒</span>Shop</button>
@@ -2130,6 +2131,7 @@ function mainMenu(){
   $("mPass").onclick=()=>{ac();coursePick("Pass & Play",passMenu);};
   $("mWeek").onclick=()=>{ac();weeklyIntro();};
   $("mCar").onclick=()=>{ac();careerMenu();};
+  $("mPaste").onclick=()=>{ac();pasteLink();};
   $("mMini").onclick=()=>{ac();coursePick("Mini games",miniMenu);};
   $("mName").onclick=()=>{const old=PF.name;PF.name="";askName(()=>mainMenu());if(!PF.name&&old)$("nmIn").value=old;};
   $("mTour").onclick=()=>{ac();tourMenu();};
@@ -2138,6 +2140,18 @@ function mainMenu(){
   $("mShop").onclick=()=>{ac();shopMenu();};
   $("mHow").onclick=()=>{ac();openCard("How to play","",HOW+`<ul class="how"><li>Tap the <b>ball button</b> to choose topspin (low, runs out) or backspin (high, stops). Better clubs make spin stronger.</li><li><b>Tours</b> give prize money and full XP. Win events to move up a tour and open new courses.</li></ul><button class="mbtn gold" id="hTut" style="margin:0 0 10px"><b>🎓 Play the tutorial</b><span>A guided hole that walks you through every shot</span></button>`,"Back",mainMenu);$("hTut").onclick=()=>{ac();startTutorial();};};
 }
+// ---- links: a home screen app keeps its own progress, separate from the browser, so links can be pasted into the app
+const isApp=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+function openLinkHash(h){const m=/#(wk|ch)=([A-Za-z0-9_\-]+)/.exec(h||"");if(!m){toast("That doesn't look like a Golf Classic link");return false;}
+  try{const o=b64d(m[2]);if(m[1]==="wk")weeklyLink(o);else challengeIntro(o);return true;}catch(e){toast("That link didn't work");return false;}}
+async function pasteLink(){let t="";try{t=await navigator.clipboard.readText();}catch(e){}
+  if(/#(wk|ch)=/.test(t)){openLinkHash(t);return;}
+  const box=document.createElement("div");box.style.cssText="position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center";
+  box.innerHTML=`<div style="background:#1e2436;border:2px solid #3b4563;border-radius:16px;padding:16px;width:min(330px,88vw);color:#fff;text-align:center"><b style="font-size:17px">Paste a friend's link</b><p style="font-size:12px;color:#aab1c4">Copy the link from the message they sent, then paste it here.</p><input id="lkIn" placeholder="https://…" style="width:100%;font-size:15px;padding:10px;border-radius:12px;border:2px solid #3b4563;background:#2a324b;color:#fff;-webkit-user-select:text;user-select:text"><div style="display:flex;gap:8px;margin-top:10px"><button class="mbtn" id="lkNo" style="margin:0;flex:1"><b>Cancel</b></button><button class="mbtn gold" id="lkOk" style="margin:0;flex:1"><b>Open</b></button></div></div>`;
+  document.body.appendChild(box);setTimeout(()=>{const i=$("lkIn");if(i)i.focus();},50);
+  $("lkNo").onclick=()=>box.remove();$("lkOk").onclick=()=>{const v=$("lkIn").value;box.remove();openLinkHash(v);};}
+function browserTip(){if(!LINK_IN_BROWSER)return "";return `<div style="background:#3a3320;border:1px solid var(--gold);border-radius:12px;padding:9px 11px;margin:0 0 10px;font-size:12.5px;color:#f2e6c0;text-align:left">📱 <b>This opened in your browser</b>, which keeps separate progress from the Golf Classic app on your home screen. To play it in the app, copy the link, open the app and tap <b>Paste a friend's link</b>.<button class="mbtn" id="tipCopy" style="margin:8px 0 0;padding:7px"><b>Copy link</b></button></div>`;}
+function wireTip(){const b=$("tipCopy");if(!b)return;b.onclick=async()=>{try{await navigator.clipboard.writeText(LINK_IN_BROWSER);b.innerHTML="<b>Copied! Now open the app</b>";}catch(e){prompt("Copy this link",LINK_IN_BROWSER);}};}
 // ---- online leaderboards (weekly tournament + daily closest to the pin) ----
 const LB_URL="https://scores-production-7a0bd4db.up.railway.app";
 function lbUid(){if(!PF.uid||!/^[a-z0-9]{8,40}$/.test(PF.uid)){PF.uid=Array.from({length:16},()=>"abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random()*36)]).join("");savePF();}return PF.uid;}
@@ -2153,6 +2167,8 @@ function lbWire(id,b,p,fmt){let g=PF.grp?PF.grp:"";const box=$(id);if(!box)retur
   const set=gg=>{g=gg;$(id+"G").textContent=PF.grp||"Group";$(id+"G").classList.toggle("on",!!g);$(id+"E").classList.toggle("on",!g);load();};
   const load=async()=>{box.innerHTML="Loading…";await lbFlush();
     try{const d=await lbGet(b,p,g);if(!$(id))return;
+      if(d.you&&b==="weekly"){const st=wkState();if(String(st.id)===String(p)&&(st.best==null||d.you.v<st.best)){st.best=d.you.v;savePF();}}
+      if(d.you&&b==="daily"){const st=dailyState();if(st.key===p&&(st.best==null||d.you.v<st.best)){st.best=d.you.v;savePF();}}
       const rows=d.top.map(r=>`<tr${r.me?' style="color:var(--gold);font-weight:800"':""}><td style="width:28px">${r.rank}</td><td style="text-align:left">${esc(r.name)}</td><td style="text-align:right">${fmt(r.v)}</td></tr>`).join("");
       const you=d.you&&!d.top.some(r=>r.me)?`<tr style="color:var(--gold);font-weight:800"><td>${d.you.rank}</td><td style="text-align:left">${esc(PF.name||"You")}</td><td style="text-align:right">${fmt(d.you.v)}</td></tr>`:"";
       box.innerHTML=(d.n?`<table class="lb">${rows}${you}</table><div style="font-size:11px;color:#8f98ae;margin-top:-8px">${d.n} player${d.n===1?"":"s"}${g?" in "+esc(g):""}</div>`:`<div style="padding:8px 0">No scores yet${g?" in "+esc(g):""}. Be the first!</div>`)
@@ -2234,7 +2250,7 @@ function weeklyLink(o){const st=wkState();if(!o||o.id!==st.id){toast("That weekl
   const tot=o.sc.reduce((a,b)=>a+b,0),c=COURSES.find(x=>x.id===sp.course);
   openCard(`${esc(o.nm)} challenges you!`,`🗓️ This week's Weekly · ${c.icon} ${c.name}`,`<div class="tiles">${tile("Their score",tot)}${tile("Holes",sp.len)}${tile("Your entries left",Math.max(0,WK_TRIES-st.tries))}</div><p style="font-size:12px;color:#8f98ae;text-align:left">Play this week's holes with ${esc(o.nm)}'s ghost alongside you. It uses one of your weekly entries.</p><button class="mbtn" id="wkNo"><b>Not now</b></button>`,
    "Play it",()=>{if(wkState().tries>=WK_TRIES){toast("No entries left this week");mainMenu();return;}startWeekly({nm:o.nm,sc,gh});});
-  $("wkNo").onclick=()=>{closeCard();mainMenu();};}
+  $("wkNo").onclick=()=>{closeCard();mainMenu();};const cb=$("cB");if(LINK_IN_BROWSER&&cb){cb.insertAdjacentHTML("afterbegin",browserTip());wireTip();}}
 function weeklyHoleCard(){
   const s=scores[HI],d=s-HOLE.par,end=WKS.start+WKS.len-1,last=HI>=end;
   const gx=holeXP(),ups=addXP(gx);RXP+=gx;RUPS+=ups;if(ups)setTimeout(fanfare,200);
@@ -2297,6 +2313,7 @@ function challengeIntro(spec){
    rematch+`<div class="tiles">${tile("Their score",tot,tp(tot-par))}${tile("Holes",9)}${tile("Wind","Same as theirs")}</div><p style="font-size:12px;color:#8f98ae;text-align:left">You play the exact same round: course, tees, weather and the wind on every hole. No replay shots. Half XP.</p><button class="mbtn" id="chNo"><b>Not now</b></button>`,
    "Accept challenge",()=>{CH=spec;WX={cond:spec.wx,wind:"light"};TEE=spec.t;RW=spec.wd.map(w=>({mph:w[0],ang:w[1]/57.3}));beginRound("challenge",0);});
   $("chNo").onclick=()=>{closeCard();mainMenu();};
+  {const cb=$("cB");if(LINK_IN_BROWSER&&cb&&!$("tipCopy")){cb.insertAdjacentHTML("afterbegin",browserTip());wireTip();}}
 }
 function challengeEnd(t){
   const me=t.ts,th=CH.sc.reduce((a,b)=>a+b,0),d=me-th;let won=0,lost=0;HOLES.forEach((h,i)=>{if(scores[i]<CH.sc[i])won++;else if(scores[i]>CH.sc[i])lost++;});
@@ -2443,8 +2460,13 @@ function playerMenu(){
    profHead()+`<div style="height:8px"></div>`+SKILLS.map(([k,n,d])=>`<div class="row"><div class="rt"><b>${n}</b> <span style="color:#8f98ae;font-size:12px">${SK(k)}/10</span><div class="rd">${d}</div><div class="pips">${Array.from({length:10},(_,i)=>`<i class="${i<SK(k)?"on":""}"></i>`).join("")}</div></div>
    <button class="plus" data-k="${k}" ${PF.points>0&&SK(k)<10?"":"disabled"}>+1</button></div>`).join("")+
    `<div class="plab">Golfer look</div>`+["shirt","cap","pants"].map(k=>`<div class="row" style="padding:7px 10px"><b style="width:52px;text-transform:capitalize">${k==="pants"?"Trousers":k}</b><div style="display:flex;gap:6px;flex-wrap:wrap">${LOOKS[k].map(c=>`<button class="sw${PF.look[k]===c?" on":""}" data-k="${k}" data-c="${c}" style="background:${c}"></button>`).join("")}</div></div>`).join("")+
-   `<p style="font-size:12px;color:#8f98ae;margin:4px 0 0">Earn XP every hole. Tournaments give full XP, practice gives half. Harder tees multiply it.</p><button class="mbtn" id="pfReset" style="margin-top:8px"><b>🔄 Fresh start</b><span>Reset level, skills, money and clubs (keeps stats and records)</span></button>`,"Back",mainMenu);
+   `<p style="font-size:12px;color:#8f98ae;margin:4px 0 0">Earn XP every hole. Tournaments give full XP, practice gives half. Harder tees multiply it.</p><div class="plab">Leaderboard player code</div><div style="font-size:12.5px;color:#c3c9da;text-align:left">Your code: <b style="color:var(--gold);letter-spacing:1px">${lbUid().toUpperCase().match(/.{1,4}/g).join(" ")}</b><br>Playing on your browser or another phone too? Enter this code there so all your scores count as one player.</div><button class="mbtn" id="pfCode" style="margin-top:6px"><b>Use a code from another device</b></button>
+   <button class="mbtn" id="pfReset" style="margin-top:8px"><b>🔄 Fresh start</b><span>Reset level, skills, money and clubs (keeps stats and records)</span></button>`,"Back",mainMenu);
   document.querySelectorAll(".sw").forEach(b=>b.onclick=()=>{PF.look[b.dataset.k]=b.dataset.c;savePF();playerMenu();});
+  if($("pfCode"))$("pfCode").onclick=()=>{const v=(prompt("Enter the player code from your other device")||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+    if(!v)return;if(!/^[a-z0-9]{8,40}$/.test(v)){toast("That code doesn't look right");return;}PF.uid=v;
+    const q=PF.lbq=[];if(PF.wk&&PF.wk.best!=null&&PF.wk.id===weekId())q.push({b:"weekly",p:String(PF.wk.id),v:PF.wk.best});if(PF.daily&&PF.daily.best!=null)q.push({b:"daily",p:PF.daily.key,v:PF.daily.best});
+    savePF();lbFlush();toast("Linked: your scores now count as one player");playerMenu();};
   $("pfReset").onclick=()=>{const b=$("pfReset");if(b.dataset.c){const keep={name:PF.name,look:PF.look,seen:PF.seen};PF=Object.assign(blankProfile(),keep);savePF();toast("Fresh start: level 1, £0, stock clubs");playerMenu();}else{b.dataset.c=1;b.innerHTML="<b>Tap again to restart your career</b><span>Level, skills, money, clubs, achievements and daily progress all go back to the start</span>";}};
   document.querySelectorAll(".plus").forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(PF.points<1||SK(k)>=10)return;PF.skills[k]=SK(k)+1;PF.points--;savePF();tone(880,.12,.15,"triangle");playerMenu();});
 }
@@ -2606,8 +2628,8 @@ function tutOffer(){
 
 mainMenu();
 if(!PF.tut&&PF.level===1&&!PF.xp&&!loadSave()&&!/^#(ch|wk)=/.test(location.hash))tutOffer();
-if(/^#wk=/.test(location.hash)){try{const o=b64d(location.hash.slice(4));history.replaceState(null,"",location.pathname+location.search);weeklyLink(o);}catch(e){toast("That weekly link didn't work");}}
-if(/^#ch=/.test(location.hash)){try{const sp=b64d(location.hash.slice(4));history.replaceState(null,"",location.pathname+location.search);challengeIntro(sp);}catch(e){toast("That challenge link didn't work");}}
+let LINK_IN_BROWSER=null;
+if(/^#(wk|ch)=/.test(location.hash)){const full=location.href;history.replaceState(null,"",location.pathname+location.search);if(!isApp()&&/^https?:/.test(location.protocol))LINK_IN_BROWSER=full;openLinkHash(full.slice(full.indexOf("#")));}
 if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)){navigator.serviceWorker.register("sw.js").catch(()=>{});}
 requestAnimationFrame(frame);
 window.__golf={get carev(){return CAREV},scr:()=>({bx:SX(ball.x),by:SY(ball.y),px:SX(HOLE.pin.x),py:SY(HOLE.pin.y)}),startTutorial:()=>startTutorial(),get tut(){return TUT&&{k:TUT.k,n:TUT.n}},get cu(){return CU},get state(){return{phase,lie,strokes,ball:{...ball},HI,scores:scores.slice()}},get HOLES(){return HOLES},surfaceAt:(x,y)=>surfaceAt(x,y),simPutt,takeShot,computeAim,setSpin:v=>{spinSel=v;},setCourse:c=>{setCourse(c);startHole(0);},setBall:(x,y)=>{ball.x=x;ball.y=y;lie=surfaceAt(x,y);phase="aim";updateHUD();}};
