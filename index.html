@@ -23,6 +23,7 @@ canvas{position:fixed;left:0;top:0;display:block}
 .mbtn{display:flex;flex-direction:column;width:100%;background:#2d3550;color:#fff;border:2px solid #3b4563;border-radius:14px;padding:11px;margin-top:10px;font-size:17px}
 .mbtn span{font-size:12.5px;color:#aab1c4;margin-top:2px}.mbtn.gold{background:var(--gold);color:#2a2410;border-color:#d9b23a;box-shadow:0 4px 0 #b8952a}.mbtn.gold span{color:#5a4a18}
 .plab{text-align:left;font-size:12px;color:#8f98ae;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 6px}
+.cdz{width:38px;height:38px;border-radius:10px;border:2px solid #3b4563;background:rgba(20,24,36,.85);color:#fff;font-size:20px;font-weight:800;line-height:1}.cdz:disabled{opacity:.4}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{background:#2d3550;color:#dfe3ee;border:2px solid #3b4563;border-radius:18px;padding:7px 11px;font-size:14px;font-weight:600}.chip.on{background:var(--gold);color:#2a2410;border-color:var(--gold)}
 .pname{color:#c3c9da;font-size:13px;margin:8px 0 10px;text-align:left}
 #cBtn{margin-top:6px}
@@ -509,7 +510,7 @@ function buildHole(d,thName){
   const h=JSON.parse(JSON.stringify(d));
   h.tees={red:d.teeR,yellow:d.tee,white:d.teeW,black:d.teeB||d.teeW};delete h.tee;h.pin0={...d.pin};h.pinLab="";
   Object.defineProperty(h,"tee",{get(){return this.tees[TEE];}});
-  Object.defineProperty(h,"length",{get(){return Math.round(Math.hypot(this.pin.x-this.tee.x,this.pin.y-this.tee.y));}});
+  Object.defineProperty(h,"length",{get(){if(!this.corners)return Math.round(Math.hypot(this.pin.x-this.tee.x,this.pin.y-this.tee.y));let p=this.tee,t=0;for(const c of[...this.corners.filter(c=>c.y>this.tee.y+5),this.pin]){t+=Math.hypot(c.x-p.x,c.y-p.y);p=c;}return Math.round(t);}});
   h.rb=theme.rb||11;h.frozen=!!theme.frozen;h.teeList=[h.tees.red,h.tees.yellow,h.tees.white,h.tees.black];h.backY=Math.min(...h.teeList.map(t=>t.y));
   h.center=sampleSpline([[(d.teeB||d.teeW).x,(d.teeB||d.teeW).y],...d.line],3);h.fws=d.fairway.map(f=>sampleSpline(f,3));
   h.fwPolys=h.fws.map(f=>offsetPoly(f,d.fwHalf));
@@ -644,6 +645,23 @@ function lengthen(defs,cf){return defs.map(d0=>{
   d.teeR={x:t.x+ux*gR,y:t.y+uy*gR};d.teeW={x:t.x-ux*gW,y:t.y-uy*gW};d.teeB={x:t.x-ux*gB,y:t.y-uy*gB};return d;});}
 if(XMAS_ON)COURSES.find(c=>c.id==="xmas").defs=xform(DEFS,{mirror:true,seed:12000,names:["Jingle Bells","Mistletoe","Snowball","Sleigh Ride","Robin Redbreast","Holly Bush","Reindeer Run","Mince Pie","Christmas Star"]});
 COURSES.forEach(c=>c.defs=lengthen(c.defs,c.id==="moon"?1.25:1));
+// Doglegs (Dec 2026): bend the far part of a hole round a corner. cs = [[fraction along, heading change in radians (+ = right)], ...]
+function dogify(d,cs){const T=d.tee,PY=d.pin.y;const lx=y=>{const L=d.line;for(let k=1;k<L.length;k++)if(L[k][1]>=y){const a=L[k-1],b=L[k],u=(y-a[1])/((b[1]-a[1])||1);return a[0]+(b[0]-a[0])*u;}return L[L.length-1][0];};
+  const piv=cs.map(([f,h])=>({x:lx(T.y+f*(PY-T.y)),y:T.y+f*(PY-T.y),h}));
+  const ins=arr=>{for(const p of piv){if(arr.length<2||p.y<=arr[0][1]||p.y>=arr[arr.length-1][1])continue;const k=arr.findIndex(q=>q[1]>p.y);if(Math.abs(arr[k][1]-p.y)>6&&Math.abs(arr[k-1][1]-p.y)>6)arr.splice(k,0,[p.x,p.y]);}};
+  ins(d.line);d.fairway.forEach(ins);(d.creeks||[]).forEach(c=>ins(c.pts));
+  for(let k=piv.length-1;k>=0;k--){const p=piv[k],c=Math.cos(p.h),sn=Math.sin(p.h);
+    const R=(x,y)=>{if(y<=p.y+0.01)return null;const dx=x-p.x,dy=y-p.y;return[p.x+dx*c+dy*sn,p.y-dx*sn+dy*c];};
+    const rA=a=>{const r=R(a[0],a[1]);if(r){a[0]=r[0];a[1]=r[1];}};const rO=o=>{const r=R(o.x,o.y);if(r){o.x=r[0];o.y=r[1];if(o.rot!=null)o.rot-=p.h;}};
+    d.line.forEach(rA);d.fairway.forEach(f=>f.forEach(rA));(d.creeks||[]).forEach(cr=>cr.pts.forEach(rA));
+    rO(d.green);rO(d.pin);d.bunkers.forEach(rO);d.water.forEach(rO);
+    for(let j=k+1;j<piv.length;j++)rO(piv[j]);}
+  d.corners=piv.map(p=>({x:p.x,y:p.y}));return d;}
+COURSES.forEach((c,ci)=>{if(c.custom||c.seasonal)return;
+  const dev=d=>{const t=d.tee,pn=d.pin,L=Math.hypot(pn.x-t.x,pn.y-t.y);return Math.max(...d.line.map(([x,y])=>Math.abs((x-t.x)*(pn.y-t.y)-(y-t.y)*(pn.x-t.x))/L));};
+  const by=p=>c.defs.map((d,i)=>[i,d]).filter(([i,d])=>d.par===p).sort((a,b)=>dev(a[1])-dev(b[1]));
+  by(4).slice(0,2).forEach(([i,d],k)=>{const sd=(ci+k)%2?1:-1;dogify(d,k?[[0.6,sd*0.8]]:[[0.55,sd*0.6]]);});
+  const p5=by(5)[0];if(p5){const sd=ci%2?-1:1;dogify(p5[1],[[0.38,sd*0.5],[0.68,-sd*0.5]]);}});
 let HOLES=null;
 function setCourse(id,early){
   COURSE=COURSES.find(c=>c.id===id)||COURSES[0];TH=THEMES[COURSE.theme];
@@ -2383,13 +2401,21 @@ const CD_LEN={3:[120,240],4:[300,500],5:[450,620]};
 function cdHole(p,i){return {p,L:p===3?175:p===4?410:540,b:[0,1,-1,0,2,0,-1,1,-2][i%9],w:1,t:2,g:1,s:0,bk:[],wt:[]};}
 function cdDefault(){return {n:"My Course",th:"parkland",h:[4,3,5,4,4,3,4,5,4].map((p,i)=>cdHole(p,i))};}
 function cdX(hs,t){return hs.b*(hs.p===3?0.035:0.075)*hs.L*(t*t*(3-2*t));}
-function cdDef(hs,i){const L=hs.L,fw=[13,18,24][hs.w]-(hs.p===3?2:0),gr=[11,14,17][hs.g],X=t=>cdX(hs,t);
-  const line=[0,.2,.4,.6,.8,1].map(t=>[Math.round(X(t)*10)/10,Math.round(t*L)]);
+// dogleg: dl ±1 dogleg, ±2 sharp dogleg, ±3 double (S-bend); dc corner 0 early, 1 middle, 2 late. Heading 0 = straight up, + = right.
+function cdSegs(hs){const dl=hs.dl||0;if(!dl||hs.p===3)return null;const sd=Math.sign(dl),A=Math.abs(dl),dc=[-0.1,0,0.1][hs.dc==null?1:hs.dc];
+  if(A===3){const c1=0.36+dc*0.6,c2=c1+0.3;return[[c1,0],[c2-c1,sd*0.6],[1-c2,0]];}
+  const c=(hs.p===5?0.5:0.55)+dc,a=A===2?0.95:0.65;return[[c,0],[1-c,sd*a]];}
+function cdP(hs,t){const sg=cdSegs(hs);if(!sg)return[cdX(hs,t),t*hs.L];let x=0,y=0,r=t;
+  for(const [f,h] of sg){const u=Math.min(r,f);x+=Math.sin(h)*u*hs.L;y+=Math.cos(h)*u*hs.L;r-=u;if(r<=1e-9)break;}return[x,y];}
+function cdCorn(hs){const sg=cdSegs(hs);if(!sg)return[];let t=0;return sg.slice(0,-1).map(([f])=>{t+=f;return t;});}
+function cdDef(hs,i){const L=hs.L,fw=[13,18,24][hs.w]-(hs.p===3?2:0),gr=[11,14,17][hs.g],P=t=>cdP(hs,t),R=p=>[Math.round(p[0]*10)/10,Math.round(p[1]*10)/10],cn=cdCorn(hs);
+  const ts=(a,b,n)=>[...new Set([...Array.from({length:n+1},(_,k)=>a+(b-a)*k/n),...cn.filter(c=>c>a&&c<b)].map(v=>Math.round(v*1000)/1000))].sort((p,q)=>p-q);
+  const line=ts(0,1,cn.length?10:5).map(t=>R(P(t)));
   const t0=hs.p===3?Math.max(0.55,1-(gr+45)/L):Math.min(0.3,70/L),t1=1-(gr+4)/L;
-  const fairway=[[0,1,2,3,4].map(k=>{const t=t0+(t1-t0)*k/4;return[Math.round(X(t)*10)/10,Math.round(t*L)];})];
-  const ex=X(1),ux=X(1)-X(0.97),uy=L*0.03,ul=Math.hypot(ux,uy);
-  return {name:["The Opener","Second Wind","Halfway Hut","Long Haul","Tight Squeeze","Lucky Seven","Water Way","Home Stretch","The Finale"][i]||`Hole ${i+1}`,par:hs.p,seed:31000+i*17,tee:{x:0,y:0},teeR:{x:X(0.07),y:L*0.07},teeW:{x:0,y:-Math.min(30,L*0.06)},teeB:{x:0,y:-Math.min(48,L*0.1)},
-    line,fairway,fwHalf:fw,green:{x:ex,y:L,r:gr,ph:i*0.9},pin:{x:ex+ux/ul*gr*0.25+(i%2?3:-3),y:L+uy/ul*gr*0.25},ob:fw+60,
+  const fairway=[ts(t0,t1,cn.length?8:4).map(t=>R(P(t)))];
+  const [ex,ey]=P(1),[qx,qy]=P(0.97),ux=ex-qx,uy=ey-qy,ul=Math.hypot(ux,uy),tr=P(0.07);
+  return {name:["The Opener","Second Wind","Halfway Hut","Long Haul","Tight Squeeze","Lucky Seven","Water Way","Home Stretch","The Finale"][i]||`Hole ${i+1}`,par:hs.p,seed:31000+i*17,tee:{x:0,y:0},teeR:{x:tr[0],y:tr[1]},corners:cn.length?cn.map(t=>{const p=P(t);return{x:p[0],y:p[1]};}):undefined,teeW:{x:0,y:-Math.min(30,L*0.06)},teeB:{x:0,y:-Math.min(48,L*0.1)},
+    line,fairway,fwHalf:fw,green:{x:ex,y:ey,r:gr,ph:i*0.9},pin:{x:ex+ux/ul*gr*0.25+(i%2?3:-3)*uy/ul,y:ey+uy/ul*gr*0.25-(i%2?3:-3)*ux/ul},ob:fw+60,
     bunkers:hs.bk.map(([x,y,z])=>({x,y,rx:[5,7.5,10][z],ry:[3.2,4.6,6.2][z],rot:((Math.abs(x)*7+y)%10)/10-0.5})),
     water:hs.wt.map(([x,y,z])=>({x,y,rx:[11,18,27][z],ry:[7,11,16][z],rot:((Math.abs(x)+y)%10)/20-0.25})),creeks:[],
     slope:{x:hs.s*0.13,y:-0.1},treeCount:[0,40,70,100][hs.t]};}
@@ -2398,7 +2424,7 @@ function cdCourse(id,spec,icon){let c=COURSES.find(x=>x.id===id);
   if(!c){c={id,custom:true,tiers:[]};COURSES.push(c);}
   c.name=spec.n||"My Course";c.icon=icon;c.theme=THEMES[spec.th]?spec.th:"parkland";c.defs=spec.h.map(cdDef);delete c.holes;
   if(COURSE&&COURSE.id===id)setCourse(id,true);}
-function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length===9&&v.h.every(h=>[3,4,5].includes(h.p)&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6);}
+function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length===9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6);}
 function cdInit(){try{if(cdValid(PF.myc))cdCourse("mine",PF.myc,"🛠️");if(cdValid(PF.fcd))cdCourse("friend",PF.fcd,"🧩");
   const c=localStorage.getItem("parkland-classic-course");if((c==="mine"||c==="friend")&&COURSES.find(x=>x.id===c)){setCourse(c,true);}}catch(e){}}
 let CDH=0,CDT="bunker",CDZ=1;
@@ -2410,12 +2436,16 @@ function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
    <div class="plab" style="margin-top:8px">Hole · par ${par} · ${yd.toLocaleString("en-GB")}y</div>
    ${ch("cdH",C.h.map((h,i)=>[i,`${i+1}<small style="opacity:.7"> p${h.p}</small>`]),CDH)}
    <div style="position:relative;margin:8px 0 4px"><canvas id="cdCv" style="position:static;inset:auto;width:100%;height:330px;border-radius:12px;display:block;touch-action:none"></canvas>
-    <div style="position:absolute;left:8px;top:8px;background:rgba(20,24,36,.75);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700">Hole ${CDH+1} · Par ${hs.p} · ${hs.L}y</div></div>
-   <p style="font-size:11.5px;color:#8f98ae;margin:0 0 4px">Tap the hole to add a hazard. Tap one to remove it.</p>
+    <div style="position:absolute;left:8px;top:8px;background:rgba(20,24,36,.75);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700">Hole ${CDH+1} · Par ${hs.p} · ${hs.L}y</div>
+    <button id="cdUndo" class="cdz" style="position:absolute;right:8px;top:8px;width:auto;padding:0 10px;font-size:14px" ${CDU.length?"":"disabled"}>↶ Undo</button>
+    <div style="position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px"><button class="cdz" id="cdZi">＋</button><button class="cdz" id="cdZo">－</button><button class="cdz" id="cdZr" style="font-size:14px">⤢</button></div></div>
+   <p style="font-size:11.5px;color:#8f98ae;margin:0 0 4px">Tap the hole to add a hazard, tap one to remove it. Pinch or use ＋ to zoom, drag to move around.</p>
    ${ch("cdT",[["bunker","🏖️ Bunker"],["water","💧 Water"]],CDT)}<div style="height:4px"></div>${ch("cdZ",[[0,"Small"],[1,"Medium"],[2,"Large"]],CDZ)}
    <div class="plab">Par</div>${ch("cdP",[[3,"Par 3"],[4,"Par 4"],[5,"Par 5"]],hs.p)}
    <div class="plab">Length: <b id="cdLv">${hs.L}y</b> from the yellow tees</div><input type="range" id="cdL" min="${CD_LEN[hs.p][0]}" max="${CD_LEN[hs.p][1]}" step="5" value="${hs.L}" style="width:100%">
-   <div class="plab">Shape</div>${ch("cdB",[[-2,"↰ Hard left"],[-1,"↖ Left"],[0,"⬆ Straight"],[1,"↗ Right"],[2,"↱ Hard right"]],hs.b)}
+   <div class="plab">Shape${hs.dl&&hs.p>3?" (off while a dogleg is set)":""}</div>${ch("cdB",[[-2,"↖↖ Curve left"],[-1,"↖ Slight left"],[0,"⬆ Straight"],[1,"↗ Slight right"],[2,"↗↗ Curve right"]],hs.dl&&hs.p>3?"x":hs.b)}
+   ${hs.p>3?`<div class="plab">Dogleg</div>${ch("cdD",[[0,"None"],[-1,"↰ Left"],[1,"↱ Right"],[-2,"⮢ Sharp left"],[2,"⮣ Sharp right"],[-3,"S-bend left"],[3,"S-bend right"]],hs.dl||0)}
+   ${hs.dl?`<div style="height:4px"></div>${ch("cdDc",[[0,"Corner early"],[1,"Middle"],[2,"Late"]],hs.dc==null?1:hs.dc)}`:""}`:""}
    <div class="plab">Fairway</div>${ch("cdW",[[0,"Narrow"],[1,"Normal"],[2,"Wide"]],hs.w)}
    <div class="plab">Trees</div>${ch("cdTr",[[0,"None"],[1,"A few"],[2,"Some"],[3,"Lots"]],hs.t)}
    <div class="plab">Green</div>${ch("cdG",[[0,"Small"],[1,"Medium"],[2,"Large"]],hs.g)}
@@ -2427,12 +2457,15 @@ function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
   const bx=document.querySelector("#card .box")||document.querySelector(".box"),st=bx&&bx.dataset.cd?bx.scrollTop:0;
   openCard("🛠️ Course Designer","Build your own 9 holes",body,null,null);
   if(bx){bx.dataset.cd=1;bx.scrollTop=st;}
-  const save=(redraw)=>{savePF();cdCourse("mine",C,"🛠️");if(redraw)designer();else cdDraw();};
+  const save=(redraw)=>{const j=JSON.stringify(C);if(CDLAST&&j!==CDLAST){CDU.push(CDLAST);if(CDU.length>40)CDU.shift();}CDLAST=j;savePF();cdCourse("mine",C,"🛠️");if(redraw)designer();else{cdDraw();$("cdUndo").disabled=!CDU.length;}};
+  if(!CDLAST)CDLAST=JSON.stringify(C);
+  $("cdUndo").onclick=()=>{if(!CDU.length)return;ac();const j=CDU.pop();PF.myc=JSON.parse(j);CDLAST=j;savePF();cdCourse("mine",PF.myc,"🛠️");designer();};
+  const zoomBy=f=>{CDZM.z=clamp(CDZM.z*f,1,6);cdDraw();};$("cdZi").onclick=()=>zoomBy(1.6);$("cdZo").onclick=()=>zoomBy(1/1.6);$("cdZr").onclick=()=>{CDZM.z=1;cdDraw();};
   const wire=(id,f)=>$(id).querySelectorAll(".chip").forEach(b=>b.onclick=()=>{ac();f(b.dataset.v);});
   wire("cdTh",v=>{C.th=v;save(true);});wire("cdH",v=>{CDH=+v;designer();});
   wire("cdT",v=>{CDT=v;designer();});wire("cdZ",v=>{CDZ=+v;designer();});
   wire("cdP",v=>{hs.p=+v;hs.L=clamp(hs.L,...CD_LEN[hs.p]);if(hs.p===3&&hs.L>240)hs.L=180;save(true);});
-  wire("cdB",v=>{hs.b=+v;save(true);});wire("cdW",v=>{hs.w=+v;save(true);});wire("cdTr",v=>{hs.t=+v;save(true);});wire("cdG",v=>{hs.g=+v;save(true);});wire("cdS",v=>{hs.s=+v;save(true);});
+  wire("cdB",v=>{hs.b=+v;hs.dl=0;save(true);});if($("cdD"))wire("cdD",v=>{hs.dl=+v;save(true);});if($("cdDc"))wire("cdDc",v=>{hs.dc=+v;save(true);});wire("cdW",v=>{hs.w=+v;save(true);});wire("cdTr",v=>{hs.t=+v;save(true);});wire("cdG",v=>{hs.g=+v;save(true);});wire("cdS",v=>{hs.s=+v;save(true);});
   $("cdL").oninput=e=>{hs.L=+e.target.value;$("cdLv").textContent=hs.L+"y";cdDraw();};$("cdL").onchange=()=>save(true);
   $("cdName").onchange=e=>{C.n=e.target.value.trim().slice(0,22)||"My Course";save(false);};
   $("cdClr").onclick=()=>{hs.bk=[];hs.wt=[];save(true);};
@@ -2440,7 +2473,15 @@ function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
   $("cdBack").onclick=()=>{ac();coursePick("Practice",practiceMenu);};
   $("cdPlay").onclick=()=>{ac();cdCourse("mine",C,"🛠️");setCourse("mine");PR.hole=CDH;parts=[];startHole(CDH);phase="intro";updateHUD();PICK={mode:"Practice",next:practiceMenu};practiceMenu();};
   $("cdShare").onclick=()=>{askName(nm=>{const url=baseURL()+"#cd="+b64e({...C,by:nm});shareLink(`🛠️ ${nm} built a golf course: "${C.n}" (par ${par}). Can you tame it?`,url);});};
-  const cv=$("cdCv");cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),w=cdW2((e.clientX-r.left)*CDV.k,(e.clientY-r.top)*CDV.k);if(!w)return;
+  const cv=$("cdCv"),PT=new Map();let mv=0,pd=0;
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);PT.set(e.pointerId,{x:e.clientX,y:e.clientY});if(PT.size===1)mv=0;else{mv=99;const [a,b]=[...PT.values()];pd=Math.hypot(a.x-b.x,a.y-b.y);}};
+  cv.onpointermove=e=>{const p=PT.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(PT.size===1){mv+=Math.abs(dx)+Math.abs(dy);if(mv>8&&CDZM.z>1){CDZM.cx-=dx*CDV.k/CDV.s;CDZM.cy+=dy*CDV.k/CDV.s;cdDraw();}}
+    p.x=e.clientX;p.y=e.clientY;
+    if(PT.size===2){const [a,b]=[...PT.values()],nd=Math.hypot(a.x-b.x,a.y-b.y);if(pd>0){CDZM.z=clamp(CDZM.z*nd/pd,1,6);cdDraw();}pd=nd;}};
+  cv.onpointercancel=e=>{PT.delete(e.pointerId);mv=99;};
+  cv.onpointerup=e=>{const had=PT.has(e.pointerId);PT.delete(e.pointerId);if(!had||PT.size||mv>8)return;cdTap(e);};
+  const cdTap=e=>{const r=cv.getBoundingClientRect(),w=cdW2((e.clientX-r.left)*CDV.k,(e.clientY-r.top)*CDV.k);if(!w)return;
     const near=(arr,rad)=>arr.findIndex(([x,y,z])=>Math.hypot(x-w.x,y-w.y)<rad[z]+3);
     let i=near(hs.bk,[5,7.5,10]);if(i>=0){hs.bk.splice(i,1);sfx("tap");return save(false);}
     i=near(hs.wt,[11,18,27]);if(i>=0){hs.wt.splice(i,1);sfx("tap");return save(false);}
@@ -2452,13 +2493,15 @@ function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
     save(false);};
   requestAnimationFrame(cdDraw);
 }
-let CDV={k:1,s:1,ox:0,oy:0};
+let CDV={k:1,s:1,ox:0,oy:0},CDZM={z:1,cx:0,cy:0,h:-1},CDU=[],CDLAST=null;
 function cdW2(px,py){const v=CDV;const x=(px-v.ox)/v.s,y=(v.oy-py)/v.s;return {x,y};}
 function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=PF.myc,hs=C.h[CDH],d=cdDef(hs,CDH),T=THEMES[C.th]||THEMES.parkland;
   const dpr=Math.min(3,devicePixelRatio||1),W2=cv.clientWidth*dpr,H2=cv.clientHeight*dpr;if(cv.width!==W2||cv.height!==H2){cv.width=W2;cv.height=H2;}
   const g=cv.getContext("2d"),pts=[...d.line,[d.teeB.x,d.teeB.y],[d.green.x,d.green.y+d.green.r]];
-  let x0=Math.min(...pts.map(p=>p[0]))-d.ob*0.75,x1=Math.max(...pts.map(p=>p[0]))+d.ob*0.75,y0=d.teeB.y-12,y1=d.green.y+d.green.r+16;
-  const s=Math.min(W2/(x1-x0),H2/(y1-y0));CDV={k:dpr,s,ox:W2/2-(x0+x1)/2*s,oy:H2/2+(y0+y1)/2*s};
+  let x0=Math.min(...pts.map(p=>p[0]))-d.ob*0.75,x1=Math.max(...pts.map(p=>p[0]))+d.ob*0.75,y0=d.teeB.y-12,y1=Math.max(...pts.map(p=>p[1]))+d.green.r+16;
+  const s0=Math.min(W2/(x1-x0),H2/(y1-y0)),Z=CDZM;if(Z.h!==CDH){Z.h=CDH;Z.z=1;}const s=s0*Z.z;
+  if(Z.z<=1.001){Z.cx=(x0+x1)/2;Z.cy=(y0+y1)/2;}Z.cx=clamp(Z.cx,x0,x1);Z.cy=clamp(Z.cy,y0,y1);
+  CDV={k:dpr,s,ox:W2/2-Z.cx*s,oy:H2/2+Z.cy*s};
   const X=x=>CDV.ox+x*s,Y=y=>CDV.oy-y*s;
   g.fillStyle=T.bg;g.fillRect(0,0,W2,H2);
   const ctr=sampleSpline([[d.teeB.x,d.teeB.y],...d.line],3);g.lineCap="round";g.lineJoin="round";
@@ -2475,7 +2518,7 @@ function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=PF.myc,hs=C.h[CDH],d=
   for(const b of d.bunkers){g.fillStyle="#efdca2";g.beginPath();g.ellipse(X(b.x),Y(b.y),b.rx*s,b.ry*s,b.rot,0,7);g.fill();g.strokeStyle="#c9b37a";g.lineWidth=1.2*dpr;g.stroke();}
   for(const [t,c] of[[d.teeB,"#222"],[d.teeW,"#fff"],[d.tee,"#f5cf4a"],[d.teeR,"#e8523f"]]){g.fillStyle=c;g.beginPath();g.arc(X(t.x),Y(t.y),Math.max(2.5*dpr,1.4*s),0,7);g.fill();}
   const px=X(d.pin.x),py=Y(d.pin.y);g.strokeStyle="#fff";g.lineWidth=1.6*dpr;g.beginPath();g.moveTo(px,py);g.lineTo(px,py-16*dpr);g.stroke();g.fillStyle="#e8523f";g.beginPath();g.moveTo(px,py-16*dpr);g.lineTo(px+10*dpr,py-12.5*dpr);g.lineTo(px,py-9*dpr);g.fill();
-  g.fillStyle="rgba(255,255,255,.75)";g.font=`700 ${11*dpr}px system-ui`;g.textAlign="right";for(let yy=100;yy<hs.L;yy+=100){const sy=Y(yy);g.fillRect(W2-14*dpr,sy,10*dpr,1.5*dpr);g.fillText(yy+"",W2-17*dpr,sy+4*dpr);}
+  g.fillStyle="rgba(255,255,255,.75)";g.font=`700 ${11*dpr}px system-ui`;g.textAlign="right";if(!d.corners)for(let yy=100;yy<hs.L;yy+=100){const sy=Y(yy);g.fillRect(W2-14*dpr,sy,10*dpr,1.5*dpr);g.fillText(yy+"",W2-17*dpr,sy+4*dpr);}
 }
 function cdLink(o){if(!cdValid(o)){toast("That course link didn't work");return;}
   const nm=String(o.by||"A friend").slice(0,14);o.n=String(o.n||"Friend's course").slice(0,22);o.th=THEMES[o.th]?o.th:"parkland";delete o.by;
