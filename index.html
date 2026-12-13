@@ -1962,7 +1962,7 @@ function prizeFor(rows){const me=rows.find(r=>r.me),n=rows.length;let sh=0;for(l
 const TOURS=[
  {id:"club",name:"Club Tour",tier:0,courses:["parkland","desert","coast"],need:null,blurb:"Monthly Medals · red tees"},
  {id:"national",name:"National Tour",tier:1,courses:["parkland","desert","coast","links","alpine"],need:{tour:"club",wins:2},blurb:"Opens · yellow tees"},
- {id:"world",name:"World Tour",tier:2,courses:["parkland","desert","coast","links","alpine","jungle","volcano","ice","moon"],need:{tour:"national",wins:3},blurb:"Championships · white tees · Jungle, Volcano, Ice and Moon courses"}];
+ {id:"world",name:"World Tour",tier:2,courses:["parkland","desert","coast","links","alpine","jungle","volcano","ice","moon"],need:{tour:"national",wins:5},blurb:"Championships · white tees · Jungle, Volcano, Ice and Moon courses"}];
 const tourOf=t=>TOURS[TIERS.indexOf(t)];
 function tbest(cid,tid){PF.tb=PF.tb||{};return PF.tb[cid+":"+tid];}
 function tourWins(tid){const T=TOURS.find(x=>x.id===tid);return T.courses.filter(c=>tbest(c,tid)===1).length;}
@@ -2192,7 +2192,7 @@ function miniEnd(){
 function tourMenu(){
   const html=TOURS.map(T=>{const open=tourUnlocked(T),tier=TIERS[T.tier],need=T.need?TOURS.find(x=>x.id===T.need.tour):null;
     const head=`<div class="plab" style="margin-top:14px">${open?"":"🔒 "}${T.name} <span style="text-transform:none;letter-spacing:0">· ${T.blurb}</span></div>`;
-    if(!open)return head+`<div class="row" style="opacity:.6"><div class="rt"><b>Locked</b><div class="rd">Win ${T.need.wins} ${need.name} events to unlock (${tourWins(need.id)} of ${T.need.wins})${T.soon?". "+T.soon:""}</div><div class="rd">${T.courses.map(c=>COURSES.find(x=>x.id===c).icon).join(" ")}</div></div></div>`;
+    if(!open)return head+`<div class="row" style="opacity:.6"><div class="rt"><b>Locked</b><div class="rd">${T.need.wins>=need.courses.length?`Win all ${T.need.wins}`:`Win ${T.need.wins}`} ${need.name} events to unlock (${tourWins(need.id)} of ${T.need.wins} won)${T.soon?". "+T.soon:""}</div><div class="rd">${T.courses.map(c=>COURSES.find(x=>x.id===c).icon).join(" ")}</div></div></div>`;
     const nT=TOURS[TOURS.indexOf(T)+1],prog=nT&&!tourUnlocked(nT)?`<div class="rd" style="margin:-2px 0 6px;text-align:left">${tourWins(T.id)} of ${nT.need.wins} wins to unlock the ${nT.name}</div>`:"";
     return head+prog+T.courses.map(cid=>{const c=COURSES.find(x=>x.id===cid),b=tbest(cid,T.id);
       return `<button class="mbtn tev" data-t="${T.id}" data-c="${cid}" style="text-align:left;flex-direction:row;align-items:center;gap:10px;padding:9px 11px;margin-top:6px"><span style="font-size:24px">${c.icon}</span><span style="flex:1;display:flex;flex-direction:column;color:#fff;font-size:15px"><b>${c.tiers[T.tier][0]}</b><span>${c.name} · ${TEES[tier.tee].name} tees · purse ${money(tier.purse)}</span></span><span style="font-size:12px;font-weight:800;color:${b===1?"var(--gold)":"#aab1c4"}">${b?ord(b):"New"}</span></button>`;}).join("")+(T.soon?`<div class="rd" style="text-align:left;margin-top:6px">${T.soon}</div>`:"");}).join("");
