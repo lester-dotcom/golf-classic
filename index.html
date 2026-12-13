@@ -2169,7 +2169,7 @@ function careerMenu(){
    c.done?"Start next season":`Play event ${nx+1}`,()=>{if(c.done){newSeason();careerMenu();return;}const e=c.evs[nx];CAREV=nx;closeCard();setCourse(e.c);beginRound("tour",0,TIERS[e.t]);});
   $("carBack").onclick=()=>{ac();mainMenu();};}
 // ---- weekly tournament: same 4 holes, pins, ground and weather for everyone, Monday to Sunday ----
-const WK_EPOCH=Date.UTC(2026,0,5),WK_LEN=4,WK_TRIES=3;
+const WK_EPOCH=Date.UTC(2026,0,5),WK_LEN=4,WK_TRIES=7;
 function weekId(){return Math.floor((Date.now()-WK_EPOCH)/(7*864e5));}
 let WKS=null;
 function weeklySpec(id){const r=rngF(id*7777+13),c=COURSES[Math.floor(r()*COURSES.length)],start=Math.floor(r()*(9-WK_LEN+1));
