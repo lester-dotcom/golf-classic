@@ -481,7 +481,14 @@ function offsetPoly(path,hw){
   for(let k=1;k<12;k++){const a=aS+Math.PI/2-Math.PI*k/12;poly.push({x:s0.x+Math.cos(a)*hw,y:s0.y+Math.sin(a)*hw});}
   return poly;
 }
+function polyIn(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
+function polyD(P,x,y){let m=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],vx=b.x-a.x,vy=b.y-a.y,l=vx*vx+vy*vy||1,t=Math.max(0,Math.min(1,((x-a.x)*vx+(y-a.y)*vy)/l));m=Math.min(m,Math.hypot(x-a.x-vx*t,y-a.y-vy*t));}return m;}
+// freeform hazard: closed smooth blob through its points, grown or shrunk by m yards
+function blobPath(g,e,m,X,Y){const k=(e.R+(m||0))/e.R,P=e.poly.map(p=>({x:X(e.x+(p.x-e.x)*k),y:Y(e.y+(p.y-e.y)*k)})),n=P.length;
+  g.beginPath();const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});let s0=mid(P[n-1],P[0]);g.moveTo(s0.x,s0.y);
+  for(let i=0;i<n;i++){const q=mid(P[i],P[(i+1)%n]);g.quadraticCurveTo(P[i].x,P[i].y,q.x,q.y);}g.closePath();}
 function inEll(e,x,y,m){
+  if(e.poly){m=m||0;const ins=polyIn(e.poly,x,y);return ins?(m>=0||polyD(e.poly,x,y)>-m):(m>0&&polyD(e.poly,x,y)<m);}
   m=m||0;const c=Math.cos(e.rot),s=Math.sin(e.rot),dx=x-e.x,dy=y-e.y,u=dx*c+dy*s,v=-dx*s+dy*c,rx=e.rx+m,ry=e.ry+m;
   return u*u/(rx*rx)+v*v/(ry*ry)<1;
 }
@@ -1451,7 +1458,7 @@ function placeLabel(bx,by,cands){
 function poly(pts){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(SX(p.x),SY(p.y)):ctx.moveTo(SX(p.x),SY(p.y)));ctx.closePath();}
 function line(pts){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(SX(p.x),SY(p.y)):ctx.moveTo(SX(p.x),SY(p.y)));}
 function circ(x,y,r){ctx.beginPath();ctx.arc(x,y,Math.max(0.1,r),0,Math.PI*2);ctx.fill();}
-function ell(e,m){ctx.beginPath();ctx.ellipse(SX(e.x),SY(e.y),(e.rx+(m||0))*cam.s,(e.ry+(m||0))*cam.s,-e.rot,0,Math.PI*2);}
+function ell(e,m){if(e.poly)return blobPath(ctx,e,m,SX,SY);ctx.beginPath();ctx.ellipse(SX(e.x),SY(e.y),(e.rx+(m||0))*cam.s,(e.ry+(m||0))*cam.s,-e.rot,0,Math.PI*2);}
 function rrect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 const onScreen=(x,y,m)=>x>-m&&x<W+m&&y>-m&&y<H+m;
 function bands(y0w,step,color){ // horizontal mowing bands in world yards
@@ -1491,17 +1498,19 @@ function drawCourse(){
     ctx.fillStyle=cur?TH.green:TH.fw;rrect(tx,ty,10*s,8*s,Math.max(2,s*0.8));ctx.fill();
     for(const dx of[-3.8,3.8]){const x=SX(t.x+dx),y=SY(t.y+1.6),r=clamp(s*0.55,2.5,9);ctx.fillStyle=T.dark;circ(x,y+1,r);ctx.fillStyle=T.col;circ(x,y,r);ctx.fillStyle="rgba(255,255,255,.6)";circ(x-r*.3,y-r*.3,r*.3);}}
   // water
-  for(const w of h.water){ctx.fillStyle=LQ[0];ell(w,1.2);ctx.fill();ctx.fillStyle=LQ[1];ell(w);ctx.fill();ctx.fillStyle=LQ[2];ell(w,-Math.min(w.rx,w.ry)*0.35);ctx.fill();
+  for(const w of h.water){if(w.poly){ctx.save();ell(w,1.6);ctx.clip();}hzW(w);if(w.poly)ctx.restore();}
+  function hzW(w){ctx.fillStyle=LQ[0];ell(w,1.2);ctx.fill();ctx.fillStyle=LQ[1];ell(w);ctx.fill();ctx.fillStyle=LQ[2];ell(w,-Math.min(w.rx,w.ry)*0.35);ctx.fill();
     if(TH.liquid==="ice"){ctx.strokeStyle="rgba(110,150,185,.6)";ctx.lineWidth=Math.max(1,s*0.2);ctx.beginPath();for(let k=0;k<6;k++){const a=k*1.1+w.x,r0=0.15,r1=0.85;ctx.moveTo(SX(w.x+Math.cos(a)*w.rx*r0),SY(w.y+Math.sin(a)*w.ry*r0));ctx.lineTo(SX(w.x+Math.cos(a+0.25)*w.rx*0.5),SY(w.y+Math.sin(a+0.25)*w.ry*0.5));ctx.lineTo(SX(w.x+Math.cos(a)*w.rx*r1),SY(w.y+Math.sin(a)*w.ry*r1));}ctx.stroke();
-      ctx.fillStyle="rgba(255,255,255,.7)";ctx.beginPath();ctx.ellipse(SX(w.x-w.rx*0.3),SY(w.y+w.ry*0.3),w.rx*s*0.25,w.ry*s*0.1,-0.5,0,7);ctx.fill();continue;}
+      ctx.fillStyle="rgba(255,255,255,.7)";ctx.beginPath();ctx.ellipse(SX(w.x-w.rx*0.3),SY(w.y+w.ry*0.3),w.rx*s*0.25,w.ry*s*0.1,-0.5,0,7);ctx.fill();return;}
     if(TH.liquid==="lava"){for(let k=0;k<6;k++){const ph=(time*0.6+k*0.37+w.x*0.1)%1,a=k*2.1+w.y,x=SX(w.x+Math.cos(a)*w.rx*0.55),y=SY(w.y+Math.sin(a)*w.ry*0.55);ctx.fillStyle=`rgba(255,${200-80*ph|0},80,${(1-ph)*0.9})`;circ(x,y,Math.max(1.5,s*(0.4+ph*1.2)));}
-      ctx.fillStyle="rgba(255,120,40,.12)";ell(w,3+Math.sin(time*2)*0.6);ctx.fill();continue;}
-    if(TH.liquid==="crevasse")continue;
+      ctx.fillStyle="rgba(255,120,40,.12)";ell(w,3+Math.sin(time*2)*0.6);ctx.fill();return;}
+    if(TH.liquid==="crevasse")return;
     ctx.strokeStyle=LQ[3];ctx.lineWidth=Math.max(1,s*0.25);
     for(let k=0;k<5;k++){const a=k*1.7+time*0.25,x=SX(w.x+Math.cos(a)*w.rx*0.5),y=SY(w.y+Math.sin(a*1.3)*w.ry*0.5),l=clamp(s*2,4,18);ctx.beginPath();ctx.moveTo(x-l,y);ctx.quadraticCurveTo(x-l/2,y-l*0.35,x,y);ctx.quadraticCurveTo(x+l/2,y-l*0.35,x+l,y);ctx.stroke();}}
   // bunkers
   const SP=sandp();
-  for(const b of h.bunkers){if(b.pot){ctx.fillStyle=SP[4];ell(b,1.4);ctx.fill();ctx.fillStyle=SP[5];ell(b,0.7);ctx.fill();ctx.fillStyle=SP[6];ell(b,-0.3);ctx.fill();ctx.fillStyle=SP[7];ctx.beginPath();ctx.ellipse(SX(b.x),SY(b.y)-b.ry*s*0.35,b.rx*s*0.85,b.ry*s*0.45,-b.rot,Math.PI,2*Math.PI);ctx.fill();continue;}
+  for(const b of h.bunkers){if(b.poly){ctx.save();ell(b,1.3);ctx.clip();}hzB(b);if(b.poly)ctx.restore();}
+  function hzB(b){if(b.pot){ctx.fillStyle=SP[4];ell(b,1.4);ctx.fill();ctx.fillStyle=SP[5];ell(b,0.7);ctx.fill();ctx.fillStyle=SP[6];ell(b,-0.3);ctx.fill();ctx.fillStyle=SP[7];ctx.beginPath();ctx.ellipse(SX(b.x),SY(b.y)-b.ry*s*0.35,b.rx*s*0.85,b.ry*s*0.45,-b.rot,Math.PI,2*Math.PI);ctx.fill();return;}
     ctx.fillStyle=SP[0];ell(b,1);ctx.fill();ctx.fillStyle=SP[1];ell(b);ctx.fill();ctx.fillStyle=SP[2];ctx.beginPath();ctx.ellipse(SX(b.x)-b.rx*s*0.15,SY(b.y)-b.ry*s*0.2,b.rx*s*0.8,b.ry*s*0.6,-b.rot,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=SP[3];ctx.beginPath();ctx.ellipse(SX(b.x)+b.rx*s*0.2,SY(b.y)+b.ry*s*0.25,b.rx*s*0.45,b.ry*s*0.3,-b.rot,0,Math.PI*2);ctx.fill();}
   // green
@@ -1943,8 +1952,8 @@ function buildMini(h){
   g.save();rr(0,0,mw,mh,10);g.clip();
   const ln=(pts,w,col)=>{g.strokeStyle=col;g.lineWidth=w;g.lineCap="round";g.lineJoin="round";g.beginPath();pts.forEach((p,i)=>i?g.lineTo(mx(p.x),my(p.y)):g.moveTo(mx(p.x),my(p.y)));g.stroke();};
   ln(h.center,(h.fwHalf+20)*2*sc,TH.miniBand);for(const f of h.fws)ln(f,h.fwHalf*2*sc,TH.space||TH.frozen?TH.fw:"#7fbf4d");const LQ=liq(),mlq=TH.liquid==="crevasse"?"#000":LQ[TH.frozen?2:1];for(const cr of h.creeks)ln(cr.path,Math.max(2,cr.w*2*sc),mlq);
-  for(const w of h.water){g.fillStyle=mlq;g.beginPath();g.ellipse(mx(w.x),my(w.y),w.rx*sc,w.ry*sc,-w.rot,0,7);g.fill();}
-  for(const bk of h.bunkers){g.fillStyle=sandp()[bk.pot?6:1];g.beginPath();g.ellipse(mx(bk.x),my(bk.y),Math.max(1.5,bk.rx*sc),Math.max(1.2,bk.ry*sc),-bk.rot,0,7);g.fill();}
+  for(const w of h.water){g.fillStyle=mlq;if(w.poly)blobPath(g,w,0,mx,my);else{g.beginPath();g.ellipse(mx(w.x),my(w.y),w.rx*sc,w.ry*sc,-w.rot,0,7);}g.fill();}
+  for(const bk of h.bunkers){g.fillStyle=sandp()[bk.pot?6:1];if(bk.poly){blobPath(g,bk,0,mx,my);g.fill();continue;}g.beginPath();g.ellipse(mx(bk.x),my(bk.y),Math.max(1.5,bk.rx*sc),Math.max(1.2,bk.ry*sc),-bk.rot,0,7);g.fill();}
   g.fillStyle="#b2e47a";g.beginPath();h.greenPoly.forEach((p,i)=>i?g.lineTo(mx(p.x),my(p.y)):g.moveTo(mx(p.x),my(p.y)));g.fill();
   g.fillStyle=TEES[TEE].col;g.fillRect(mx(h.tee.x)-3,my(h.tee.y)-2,6,4);
   // ruler strip
@@ -2407,6 +2416,11 @@ function cdSegs(hs){const dl=hs.dl||0;if(!dl||hs.p===3)return null;const sd=Math
   const c=(hs.p===5?0.5:0.55)+dc,a=A===2?0.95:0.65;return[[c,0],[1-c,sd*a]];}
 function cdP(hs,t){const sg=cdSegs(hs);if(!sg)return[cdX(hs,t),t*hs.L];let x=0,y=0,r=t;
   for(const [f,h] of sg){const u=Math.min(r,f);x+=Math.sin(h)*u*hs.L;y+=Math.cos(h)*u*hs.L;r-=u;if(r<=1e-9)break;}return[x,y];}
+function cdBlob(f){const poly=[];for(let i=0;i+1<f.length;i+=2)poly.push({x:f[i],y:f[i+1]});
+  let a=0,cx=0,cy=0;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const p=poly[j],q=poly[i],c=p.x*q.y-q.x*p.y;a+=c;cx+=(p.x+q.x)*c;cy+=(p.y+q.y)*c;}
+  if(Math.abs(a)<1e-6){cx=poly.reduce((t,p)=>t+p.x,0)/poly.length;cy=poly.reduce((t,p)=>t+p.y,0)/poly.length;}else{cx/=3*a;cy/=3*a;}
+  const xs=poly.map(p=>p.x),ys=poly.map(p=>p.y),R=Math.max(2,poly.reduce((t,p)=>t+Math.hypot(p.x-cx,p.y-cy),0)/poly.length);
+  return {x:cx,y:cy,rx:Math.max(2,(Math.max(...xs)-Math.min(...xs))/2),ry:Math.max(2,(Math.max(...ys)-Math.min(...ys))/2),rot:0,R,poly};}
 function cdCorn(hs){const sg=cdSegs(hs);if(!sg)return[];let t=0;return sg.slice(0,-1).map(([f])=>{t+=f;return t;});}
 function cdDef(hs,i){const L=hs.L,fw=[13,18,24][hs.w]-(hs.p===3?2:0),gr=[11,14,17][hs.g],P=t=>cdP(hs,t),R=p=>[Math.round(p[0]*10)/10,Math.round(p[1]*10)/10],cn=cdCorn(hs);
   const ts=(a,b,n)=>[...new Set([...Array.from({length:n+1},(_,k)=>a+(b-a)*k/n),...cn.filter(c=>c>a&&c<b)].map(v=>Math.round(v*1000)/1000))].sort((p,q)=>p-q);
@@ -2416,15 +2430,15 @@ function cdDef(hs,i){const L=hs.L,fw=[13,18,24][hs.w]-(hs.p===3?2:0),gr=[11,14,1
   const [ex,ey]=P(1),[qx,qy]=P(0.97),ux=ex-qx,uy=ey-qy,ul=Math.hypot(ux,uy),tr=P(0.07);
   return {name:["The Opener","Second Wind","Halfway Hut","Long Haul","Tight Squeeze","Lucky Seven","Water Way","Home Stretch","The Finale"][i]||`Hole ${i+1}`,par:hs.p,seed:31000+i*17,tee:{x:0,y:0},teeR:{x:tr[0],y:tr[1]},corners:cn.length?cn.map(t=>{const p=P(t);return{x:p[0],y:p[1]};}):undefined,teeW:{x:0,y:-Math.min(30,L*0.06)},teeB:{x:0,y:-Math.min(48,L*0.1)},
     line,fairway,fwHalf:fw,green:{x:ex,y:ey,r:gr,ph:i*0.9},pin:{x:ex+ux/ul*gr*0.25+(i%2?3:-3)*uy/ul,y:ey+uy/ul*gr*0.25-(i%2?3:-3)*ux/ul},ob:fw+60,
-    bunkers:hs.bk.map(([x,y,z])=>({x,y,rx:[5,7.5,10][z],ry:[3.2,4.6,6.2][z],rot:((Math.abs(x)*7+y)%10)/10-0.5})),
-    water:hs.wt.map(([x,y,z])=>({x,y,rx:[11,18,27][z],ry:[7,11,16][z],rot:((Math.abs(x)+y)%10)/20-0.25})),creeks:[],
+    bunkers:[...hs.bk.map(([x,y,z])=>({x,y,rx:[5,7.5,10][z],ry:[3.2,4.6,6.2][z],rot:((Math.abs(x)*7+y)%10)/10-0.5})),...(hs.bp||[]).map(cdBlob)],
+    water:[...hs.wt.map(([x,y,z])=>({x,y,rx:[11,18,27][z],ry:[7,11,16][z],rot:((Math.abs(x)+y)%10)/20-0.25})),...(hs.wp||[]).map(cdBlob)],creeks:[],
     slope:{x:hs.s*0.13,y:-0.1},treeCount:[0,40,70,100][hs.t]};}
 function cdCourse(id,spec,icon){let c=COURSES.find(x=>x.id===id);
   if(!spec){if(c)COURSES.splice(COURSES.indexOf(c),1);return;}
   if(!c){c={id,custom:true,tiers:[]};COURSES.push(c);}
   c.name=spec.n||"My Course";c.icon=icon;c.theme=THEMES[spec.th]?spec.th:"parkland";c.defs=spec.h.map(cdDef);delete c.holes;
   if(COURSE&&COURSE.id===id)setCourse(id,true);}
-function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length===9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6);}
+function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length===9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6&&[h.bp||[],h.wp||[]].every(a=>Array.isArray(a)&&a.length<=8&&a.every(f=>Array.isArray(f)&&f.length>=6&&f.length<=64&&f.every(Number.isFinite))));}
 function cdInit(){try{if(cdValid(PF.myc))cdCourse("mine",PF.myc,"🛠️");if(cdValid(PF.fcd))cdCourse("friend",PF.fcd,"🧩");
   const c=localStorage.getItem("parkland-classic-course");if((c==="mine"||c==="friend")&&COURSES.find(x=>x.id===c)){setCourse(c,true);}}catch(e){}}
 let CDH=0,CDT="bunker",CDZ=1;
@@ -2439,8 +2453,9 @@ function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
     <div style="position:absolute;left:8px;top:8px;background:rgba(20,24,36,.75);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700">Hole ${CDH+1} · Par ${hs.p} · ${hs.L}y</div>
     <button id="cdUndo" class="cdz" style="position:absolute;right:8px;top:8px;width:auto;padding:0 10px;font-size:14px" ${CDU.length?"":"disabled"}>↶ Undo</button>
     <div style="position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px"><button class="cdz" id="cdZi">＋</button><button class="cdz" id="cdZo">－</button><button class="cdz" id="cdZr" style="font-size:14px">⤢</button></div></div>
-   <p style="font-size:11.5px;color:#8f98ae;margin:0 0 4px">Tap the hole to add a hazard, tap one to remove it. Pinch or use ＋ to zoom, drag to move around.</p>
-   ${ch("cdT",[["bunker","🏖️ Bunker"],["water","💧 Water"]],CDT)}<div style="height:4px"></div>${ch("cdZ",[[0,"Small"],[1,"Medium"],[2,"Large"]],CDZ)}
+   <p style="font-size:11.5px;color:#8f98ae;margin:0 0 4px">Tap to stamp a hazard, or choose Draw and trace your own shape. Tap one to remove it. Pinch or use ＋ to zoom.</p>
+   ${ch("cdT",[["bunker","🏖️ Bunker"],["water","💧 Water"]],CDT)}<div style="height:4px"></div>${ch("cdM",[["stamp","⚪ Stamp"],["draw","✏️ Draw your own"]],CDM)}<div style="height:4px"></div>
+   ${CDM==="draw"?`<p style="font-size:11.5px;color:#c3c9da;margin:0">Drag a finger round the shape you want. Use two fingers to zoom and move.</p>`:ch("cdZ",[[0,"Small"],[1,"Medium"],[2,"Large"]],CDZ)}
    <div class="plab">Par</div>${ch("cdP",[[3,"Par 3"],[4,"Par 4"],[5,"Par 5"]],hs.p)}
    <div class="plab">Length: <b id="cdLv">${hs.L}y</b> from the yellow tees</div><input type="range" id="cdL" min="${CD_LEN[hs.p][0]}" max="${CD_LEN[hs.p][1]}" step="5" value="${hs.L}" style="width:100%">
    <div class="plab">Shape${hs.dl&&hs.p>3?" (off while a dogleg is set)":""}</div>${ch("cdB",[[-2,"↖↖ Curve left"],[-1,"↖ Slight left"],[0,"⬆ Straight"],[1,"↗ Slight right"],[2,"↗↗ Curve right"]],hs.dl&&hs.p>3?"x":hs.b)}
@@ -2461,28 +2476,50 @@ function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
   if(!CDLAST)CDLAST=JSON.stringify(C);
   $("cdUndo").onclick=()=>{if(!CDU.length)return;ac();const j=CDU.pop();PF.myc=JSON.parse(j);CDLAST=j;savePF();cdCourse("mine",PF.myc,"🛠️");designer();};
   const zoomBy=f=>{CDZM.z=clamp(CDZM.z*f,1,6);cdDraw();};$("cdZi").onclick=()=>zoomBy(1.6);$("cdZo").onclick=()=>zoomBy(1/1.6);$("cdZr").onclick=()=>{CDZM.z=1;cdDraw();};
-  const wire=(id,f)=>$(id).querySelectorAll(".chip").forEach(b=>b.onclick=()=>{ac();f(b.dataset.v);});
+  const wire=(id,f)=>$(id)&&$(id).querySelectorAll(".chip").forEach(b=>b.onclick=()=>{ac();f(b.dataset.v);});
   wire("cdTh",v=>{C.th=v;save(true);});wire("cdH",v=>{CDH=+v;designer();});
-  wire("cdT",v=>{CDT=v;designer();});wire("cdZ",v=>{CDZ=+v;designer();});
+  wire("cdT",v=>{CDT=v;designer();});wire("cdM",v=>{CDM=v;designer();});wire("cdZ",v=>{CDZ=+v;designer();});
   wire("cdP",v=>{hs.p=+v;hs.L=clamp(hs.L,...CD_LEN[hs.p]);if(hs.p===3&&hs.L>240)hs.L=180;save(true);});
   wire("cdB",v=>{hs.b=+v;hs.dl=0;save(true);});if($("cdD"))wire("cdD",v=>{hs.dl=+v;save(true);});if($("cdDc"))wire("cdDc",v=>{hs.dc=+v;save(true);});wire("cdW",v=>{hs.w=+v;save(true);});wire("cdTr",v=>{hs.t=+v;save(true);});wire("cdG",v=>{hs.g=+v;save(true);});wire("cdS",v=>{hs.s=+v;save(true);});
   $("cdL").oninput=e=>{hs.L=+e.target.value;$("cdLv").textContent=hs.L+"y";cdDraw();};$("cdL").onchange=()=>save(true);
   $("cdName").onchange=e=>{C.n=e.target.value.trim().slice(0,22)||"My Course";save(false);};
-  $("cdClr").onclick=()=>{hs.bk=[];hs.wt=[];save(true);};
+  $("cdClr").onclick=()=>{hs.bk=[];hs.wt=[];hs.bp=[];hs.wp=[];save(true);};
   $("cdNew").onclick=()=>{C.h[CDH]=cdHole(hs.p,CDH);save(true);};
   $("cdBack").onclick=()=>{ac();coursePick("Practice",practiceMenu);};
   $("cdPlay").onclick=()=>{ac();cdCourse("mine",C,"🛠️");setCourse("mine");PR.hole=CDH;parts=[];startHole(CDH);phase="intro";updateHUD();PICK={mode:"Practice",next:practiceMenu};practiceMenu();};
   $("cdShare").onclick=()=>{askName(nm=>{const url=baseURL()+"#cd="+b64e({...C,by:nm});shareLink(`🛠️ ${nm} built a golf course: "${C.n}" (par ${par}). Can you tame it?`,url);});};
   const cv=$("cdCv"),PT=new Map();let mv=0,pd=0;
-  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);PT.set(e.pointerId,{x:e.clientX,y:e.clientY});if(PT.size===1)mv=0;else{mv=99;const [a,b]=[...PT.values()];pd=Math.hypot(a.x-b.x,a.y-b.y);}};
+  const wAt=e=>{const r=cv.getBoundingClientRect();return cdW2((e.clientX-r.left)*CDV.k,(e.clientY-r.top)*CDV.k);};
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);PT.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(PT.size===1){mv=0;CDS=CDM==="draw"?[wAt(e)]:null;}else{mv=99;CDS=null;cdDraw();const [a,b]=[...PT.values()];pd=Math.hypot(a.x-b.x,a.y-b.y);}};
   cv.onpointermove=e=>{const p=PT.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
-    if(PT.size===1){mv+=Math.abs(dx)+Math.abs(dy);if(mv>8&&CDZM.z>1){CDZM.cx-=dx*CDV.k/CDV.s;CDZM.cy+=dy*CDV.k/CDV.s;cdDraw();}}
-    p.x=e.clientX;p.y=e.clientY;
-    if(PT.size===2){const [a,b]=[...PT.values()],nd=Math.hypot(a.x-b.x,a.y-b.y);if(pd>0){CDZM.z=clamp(CDZM.z*nd/pd,1,6);cdDraw();}pd=nd;}};
-  cv.onpointercancel=e=>{PT.delete(e.pointerId);mv=99;};
-  cv.onpointerup=e=>{const had=PT.has(e.pointerId);PT.delete(e.pointerId);if(!had||PT.size||mv>8)return;cdTap(e);};
+    if(PT.size===1){mv+=Math.abs(dx)+Math.abs(dy);
+      if(CDS){const w=wAt(e),l=CDS[CDS.length-1];if(Math.hypot(w.x-l.x,w.y-l.y)*CDV.s/CDV.k>4){CDS.push(w);cdDraw();}}
+      else if(mv>8&&CDZM.z>1){CDZM.cx-=dx*CDV.k/CDV.s;CDZM.cy+=dy*CDV.k/CDV.s;cdDraw();}}
+    if(PT.size===2){const [a0,b0]=[...PT.values()],m0x=(a0.x+b0.x)/2,m0y=(a0.y+b0.y)/2;p.x=e.clientX;p.y=e.clientY;const [a,b]=[...PT.values()],nd=Math.hypot(a.x-b.x,a.y-b.y);
+      if(pd>0)CDZM.z=clamp(CDZM.z*nd/pd,1,6);pd=nd;if(CDZM.z>1){CDZM.cx-=((a.x+b.x)/2-m0x)*CDV.k/CDV.s;CDZM.cy+=((a.y+b.y)/2-m0y)*CDV.k/CDV.s;}cdDraw();return;}
+    p.x=e.clientX;p.y=e.clientY;};
+  cv.onpointercancel=e=>{PT.delete(e.pointerId);mv=99;CDS=null;cdDraw();};
+  cv.onpointerup=e=>{const had=PT.has(e.pointerId);PT.delete(e.pointerId);if(!had||PT.size)return;
+    if(CDS&&mv>8){const st=CDS;CDS=null;cdFinish(st);return;}CDS=null;if(mv>8)return cdDraw();cdTap(e);};
+  const cdFinish=st=>{let P=st.slice();const d=cdDef(hs,CDH);
+    // resample to evenly spaced points, at most 28
+    let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);
+    const n=clamp(Math.round(L/4),8,28),out=[];let acc=0,j=1;out.push(P[0]);const step=L/n;
+    for(let k=1;k<n;k++){const tgt=k*step;while(j<P.length){const sl=Math.hypot(P[j].x-P[j-1].x,P[j].y-P[j-1].y);if(acc+sl>=tgt){const u=(tgt-acc)/(sl||1);out.push({x:P[j-1].x+(P[j].x-P[j-1].x)*u,y:P[j-1].y+(P[j].y-P[j-1].y)*u});break;}acc+=sl;j++;}}
+    P=out;let A=0;for(let i=0,k=P.length-1;i<P.length;k=i++)A+=P[k].x*P[i].y-P[i].x*P[k].y;A=Math.abs(A)/2;
+    const xs=P.map(p=>p.x),ys=P.map(p=>p.y),span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
+    if(L<12||A<12){cdDraw();return toast("Draw a bigger loop");}
+    if(span>160){cdDraw();return toast("That's too big. Keep it under 160 yards");}
+    const W=CDT==="water";
+    if(polyIn(P,d.green.x,d.green.y)||polyIn(P,d.pin.x,d.pin.y)||P.some(p=>Math.hypot(p.x-d.green.x,p.y-d.green.y)<d.green.r*(W?1:0.85))){cdDraw();return toast("Keep it off the green");}
+    for(const t of[d.tee,d.teeW,d.teeB,d.teeR])if(polyIn(P,t.x,t.y)||polyD(P,t.x,t.y)<(W?12:6)){cdDraw();return toast("Keep it away from the tees");}
+    const key=W?"wp":"bp";hs[key]=hs[key]||[];if(hs[key].length>=8){cdDraw();return toast("Max 8 drawn shapes of each kind per hole");}
+    hs[key].push(P.flatMap(p=>[Math.round(p.x),Math.round(p.y)]));sfx(W?"splash":"sand");save(false);};
   const cdTap=e=>{const r=cv.getBoundingClientRect(),w=cdW2((e.clientX-r.left)*CDV.k,(e.clientY-r.top)*CDV.k);if(!w)return;
     const near=(arr,rad)=>arr.findIndex(([x,y,z])=>Math.hypot(x-w.x,y-w.y)<rad[z]+3);
+    for(const k of["bp","wp"]){const a=hs[k]||[],i=a.findIndex(f=>polyIn(cdBlob(f).poly,w.x,w.y));if(i>=0){a.splice(i,1);sfx("tap");return save(false);}}
+    if(CDM==="draw")return;
     let i=near(hs.bk,[5,7.5,10]);if(i>=0){hs.bk.splice(i,1);sfx("tap");return save(false);}
     i=near(hs.wt,[11,18,27]);if(i>=0){hs.wt.splice(i,1);sfx("tap");return save(false);}
     const d=cdDef(hs,CDH),rad=CDT==="water"?[11,18,27][CDZ]:[5,7.5,10][CDZ];
@@ -2493,7 +2530,7 @@ function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
     save(false);};
   requestAnimationFrame(cdDraw);
 }
-let CDV={k:1,s:1,ox:0,oy:0},CDZM={z:1,cx:0,cy:0,h:-1},CDU=[],CDLAST=null;
+let CDM="stamp",CDS=null,CDV={k:1,s:1,ox:0,oy:0},CDZM={z:1,cx:0,cy:0,h:-1},CDU=[],CDLAST=null;
 function cdW2(px,py){const v=CDV;const x=(px-v.ox)/v.s,y=(v.oy-py)/v.s;return {x,y};}
 function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=PF.myc,hs=C.h[CDH],d=cdDef(hs,CDH),T=THEMES[C.th]||THEMES.parkland;
   const dpr=Math.min(3,devicePixelRatio||1),W2=cv.clientWidth*dpr,H2=cv.clientHeight*dpr;if(cv.width!==W2||cv.height!==H2){cv.width=W2;cv.height=H2;}
@@ -2514,8 +2551,10 @@ function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=PF.myc,hs=C.h[CDH],d=
   g.globalAlpha=1;
   g.fillStyle=T.fringe;g.beginPath();g.arc(X(d.green.x),Y(d.green.y),(d.green.r+2.2)*s,0,7);g.fill();g.fillStyle=T.green;g.beginPath();g.arc(X(d.green.x),Y(d.green.y),d.green.r*s,0,7);g.fill();
   if(hs.s){g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=2*dpr;const gx=X(d.green.x),gy=Y(d.green.y),a=hs.s*d.green.r*0.45*s;g.beginPath();g.moveTo(gx-a,gy);g.lineTo(gx+a,gy);g.lineTo(gx+a-Math.sign(a)*5*dpr,gy-4*dpr);g.moveTo(gx+a,gy);g.lineTo(gx+a-Math.sign(a)*5*dpr,gy+4*dpr);g.stroke();}
-  for(const w of d.water){g.fillStyle="#3a86c8";g.beginPath();g.ellipse(X(w.x),Y(w.y),w.rx*s,w.ry*s,w.rot,0,7);g.fill();g.strokeStyle="#bfe3f7";g.lineWidth=1.5*dpr;g.stroke();}
-  for(const b of d.bunkers){g.fillStyle="#efdca2";g.beginPath();g.ellipse(X(b.x),Y(b.y),b.rx*s,b.ry*s,b.rot,0,7);g.fill();g.strokeStyle="#c9b37a";g.lineWidth=1.2*dpr;g.stroke();}
+  const hp=e=>{if(e.poly)blobPath(g,e,0,X,Y);else{g.beginPath();g.ellipse(X(e.x),Y(e.y),e.rx*s,e.ry*s,e.rot,0,7);}};
+  for(const w of d.water){g.fillStyle="#3a86c8";hp(w);g.fill();g.strokeStyle="#bfe3f7";g.lineWidth=1.5*dpr;g.stroke();}
+  for(const b of d.bunkers){g.fillStyle="#efdca2";hp(b);g.fill();g.strokeStyle="#c9b37a";g.lineWidth=1.2*dpr;g.stroke();}
+  if(CDS&&CDS.length>1){g.strokeStyle=CDT==="water"?"#bfe3f7":"#fff3c4";g.lineWidth=3*dpr;g.setLineDash([6*dpr,4*dpr]);g.beginPath();CDS.forEach((p,i)=>i?g.lineTo(X(p.x),Y(p.y)):g.moveTo(X(p.x),Y(p.y)));g.stroke();g.setLineDash([]);}
   for(const [t,c] of[[d.teeB,"#222"],[d.teeW,"#fff"],[d.tee,"#f5cf4a"],[d.teeR,"#e8523f"]]){g.fillStyle=c;g.beginPath();g.arc(X(t.x),Y(t.y),Math.max(2.5*dpr,1.4*s),0,7);g.fill();}
   const px=X(d.pin.x),py=Y(d.pin.y);g.strokeStyle="#fff";g.lineWidth=1.6*dpr;g.beginPath();g.moveTo(px,py);g.lineTo(px,py-16*dpr);g.stroke();g.fillStyle="#e8523f";g.beginPath();g.moveTo(px,py-16*dpr);g.lineTo(px+10*dpr,py-12.5*dpr);g.lineTo(px,py-9*dpr);g.fill();
   g.fillStyle="rgba(255,255,255,.75)";g.font=`700 ${11*dpr}px system-ui`;g.textAlign="right";if(!d.corners)for(let yy=100;yy<hs.L;yy+=100){const sy=Y(yy);g.fillRect(W2-14*dpr,sy,10*dpr,1.5*dpr);g.fillText(yy+"",W2-17*dpr,sy+4*dpr);}
