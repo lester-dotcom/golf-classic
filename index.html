@@ -2030,14 +2030,15 @@ function startDaily(){RW=[];RSEED=null;GND="normal";const st=dailyState(),sp=dai
 function dailyCard(ft,onGreen){
   if(ft!=null)ft=Math.round(ft);const st=dailyState();st.tries++;let ti=ft==null?6:ft===0?0:ft<=6?1:ft<=15?2:ft<=30?3:onGreen?4:5;
   let paid="";if(ti<st.tier){const old=DTIERS[st.tier]||[0,0,0],nw=DTIERS[ti],dm=nw[1]-(old[1]||0),dx=nw[2]-(old[2]||0);PF.money+=Math.max(0,dm);if(dx>0)addXP(dx);st.tier=ti;paid=`<div class="newbest">+${money(Math.max(0,dm))} · +${Math.max(0,dx)} XP</div>`;}
-  if(ft!=null&&(st.best==null||ft<st.best))st.best=ft;savePF();ach("daily1");
+  if(ft!=null&&(st.best==null||ft<st.best))st.best=ft;savePF();ach("daily1");if(st.best!=null)lbSubmit("daily",st.key,st.best);
   const left=3-st.tries,sp=dailySpec();
   openCard(ft==null?"No score":ft===0?"HOLE IN ONE!":`${Math.round(ft)} ft`,`Daily challenge · ${sp.course.icon} ${sp.name} · ${DTIERS[ti][3]}`,
     paid+`<div class="tiles">${tile("Today's best",st.best==null?"-":st.best===0?"Ace":Math.round(st.best)+" ft")}${tile("Tries left",left)}${tile("Reward tier",DTIERS[st.tier]?DTIERS[st.tier][3].replace("Inside ","&lt; "):"-")}</div>
     <p style="font-size:12px;color:#8f98ae;text-align:left">Rewards: ace £250 · inside 6 ft £120 · 15 ft £60 · 30 ft £30 · green £10. You're paid the difference when you beat your best tier. A new hole every day.</p>
-    <button class="mbtn gold" id="dShare"><b>📨 Share today's result</b><span>Everyone gets the same hole each day</span></button>
+    ${lbBlock("lbD2")}<button class="mbtn gold" id="dShare"><b>📨 Share today's result</b><span>Everyone gets the same hole each day</span></button>
     ${left>0?`<button class="mbtn" id="dMenu"><b>Back to menu</b></button>`:""}`,left>0?"Try again":"Back to menu",left>0?startDaily:mainMenu);
   if(left>0)$("dMenu").onclick=()=>{closeCard();mainMenu();};
+  lbWire("lbD2","daily",sp.key,ftFmt);
   $("dShare").onclick=()=>{const b=st.best;shareLink(`📅 Golf Classic daily: ${b==null?"no score yet":b===0?"HOLE IN ONE":b+" ft from the pin"} on ${sp.name} (${sp.course.name}). Beat that!`,baseURL());};
 }
 function gauss(){return Math.sqrt(-2*Math.log(Math.random()+1e-9))*Math.cos(2*Math.PI*Math.random());}
@@ -2099,7 +2100,7 @@ function mainMenu(){
   RW=[];CH=null;PP=null;MG=null;
   if(!DAILY_PREV&&!courseUnlocked(COURSE.id)){setCourse("parkland");startHole(0);phase="intro";}
   if(DAILY_PREV){setCourse(DAILY_PREV.course);DAILY_PREV=null;startHole(0);phase="intro";}
-  const dst=dailyState(),dsp=dailySpec(),left=3-dst.tries,SV=loadSave();
+  const dst=dailyState(),dsp=dailySpec(),left=3-dst.tries,SV=loadSave();setTimeout(lbFlush,500);
   const cur=[...TOURS].reverse().find(tourUnlocked),nT=TOURS[TOURS.indexOf(cur)+1];
   const tsub=nT?`${cur.name} · ${tourWins(cur.id)} of ${nT.need.wins} wins to the ${nT.name}`:`${cur.name} · all courses open`;
   openCard("Golf Classic","",
@@ -2108,7 +2109,7 @@ function mainMenu(){
    <button class="mbtn gold" id="mTour" style="padding:14px 11px"><b style="font-size:20px">🏆 Tours</b><span>${tsub}</span></button>
    <div class="mgrid">
     <button class="mtile" id="mPrac"><span class="ic">⛳</span><b>Practice</b><span>Any course, your conditions</span></button>
-    <button class="mtile" id="mDaily" ${dst.tries>=3?"disabled style='opacity:.55'":""}><span class="ic">📅</span><b>Daily</b><span>${dsp.course.icon} ${left>0?`${left} tr${left===1?"y":"ies"} left`:"Back tomorrow"}${dst.best!=null?` · best ${dst.best===0?"ACE":Math.round(dst.best)+" ft"}`:""}</span></button>
+    <button class="mtile" id="mDaily"><span class="ic">📅</span><b>Daily</b><span>${dsp.course.icon} ${left>0?`${left} tr${left===1?"y":"ies"} left`:"Back tomorrow"}${dst.best!=null?` · best ${dst.best===0?"ACE":Math.round(dst.best)+" ft"}`:""}</span></button>
     <button class="mtile" id="mMini"><span class="ic">🎯</span><b>Mini games</b><span>Pin, putting, long drive</span></button>
     <button class="mtile" id="mWeek"><span class="ic">🗓️</span><b>Weekly</b><span>${(()=>{const w=wkState(),sp=weeklySpec(w.id),c=COURSES.find(x=>x.id===sp.course);return `${c.icon} ${WK_TRIES-w.tries} entr${WK_TRIES-w.tries===1?"y":"ies"} left${w.best!=null?" · best "+w.best:""}`;})()}</span></button>
     <button class="mtile" id="mCar"><span class="ic">🏅</span><b>Career</b><span>${PF.car&&!PF.car.done?(()=>{const tb=careerTable(),me=tb.find(r=>r.me);return `Season ${PF.car.season} · ${ordn(me.rank)} · ${me.pts} pts`;})():"Season calendar, rival, trophies"}</span></button>
@@ -2124,7 +2125,7 @@ function mainMenu(){
   $("mStats").onclick=()=>{ac();statsCard();};
   if(SV){$("mCont").onclick=()=>{ac();closeCard();resumeRound(SV);};
     $("mDrop").onclick=()=>{const b=$("mDrop");if(b.dataset.c){clearSave();mainMenu();}else{b.dataset.c=1;b.textContent="Sure?";b.style.fontSize="12px";}};}
-  $("mDaily").onclick=()=>{ac();if(dailyState().tries>=3)return;closeCard();startDaily();};
+  $("mDaily").onclick=()=>{ac();dailyIntro();};
   $("mAch").onclick=()=>{ac();achCard();};
   $("mPass").onclick=()=>{ac();coursePick("Pass & Play",passMenu);};
   $("mWeek").onclick=()=>{ac();weeklyIntro();};
@@ -2137,6 +2138,45 @@ function mainMenu(){
   $("mShop").onclick=()=>{ac();shopMenu();};
   $("mHow").onclick=()=>{ac();openCard("How to play","",HOW+`<ul class="how"><li>Tap the <b>ball button</b> to choose topspin (low, runs out) or backspin (high, stops). Better clubs make spin stronger.</li><li><b>Tours</b> give prize money and full XP. Win events to move up a tour and open new courses.</li></ul><button class="mbtn gold" id="hTut" style="margin:0 0 10px"><b>🎓 Play the tutorial</b><span>A guided hole that walks you through every shot</span></button>`,"Back",mainMenu);$("hTut").onclick=()=>{ac();startTutorial();};};
 }
+// ---- online leaderboards (weekly tournament + daily closest to the pin) ----
+const LB_URL="https://scores-production-7a0bd4db.up.railway.app";
+function lbUid(){if(!PF.uid||!/^[a-z0-9]{8,40}$/.test(PF.uid)){PF.uid=Array.from({length:16},()=>"abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random()*36)]).join("");savePF();}return PF.uid;}
+function lbSubmit(b,p,v){PF.lbq=(PF.lbq||[]).filter(q=>!(q.b===b&&String(q.p)===String(p)&&q.v<=v));if(!(PF.lbq.some(q=>q.b===b&&String(q.p)===String(p))))PF.lbq.push({b,p:String(p),v});savePF();lbFlush();}
+let lbP=null;
+function lbFlush(){if(lbP)return lbP;if(!PF.name||!(PF.lbq||[]).length)return Promise.resolve();
+  lbP=(async()=>{try{for(const q of PF.lbq.slice()){const r=await fetch(LB_URL+"/score",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({b:q.b,p:q.p,v:q.v,uid:lbUid(),name:PF.name,g:PF.grp||""})});
+    if(r.ok||r.status===400){PF.lbq=PF.lbq.filter(x=>x!==q);savePF();}}}catch(e){}lbP=null;})();return lbP;}
+async function lbGet(b,p,g){const r=await fetch(`${LB_URL}/board?b=${b}&p=${encodeURIComponent(p)}&g=${encodeURIComponent(g||"")}&uid=${lbUid()}`);if(!r.ok)throw 0;return r.json();}
+// a leaderboard block inside a card: group tab (if a code is set) and everyone tab
+function lbBlock(id){return `<div class="plab" style="display:flex;align-items:center;gap:6px">🏆 Leaderboard<span style="flex:1"></span><button class="chip${PF.grp?" on":""}" id="${id}G" style="padding:3px 9px;font-size:11px">${PF.grp?esc(PF.grp):"Group"}</button><button class="chip${PF.grp?"":" on"}" id="${id}E" style="padding:3px 9px;font-size:11px">Everyone</button></div><div id="${id}" style="font-size:13px;color:#c3c9da;min-height:40px">Loading…</div>`;}
+function lbWire(id,b,p,fmt){let g=PF.grp?PF.grp:"";const box=$(id);if(!box)return;
+  const set=gg=>{g=gg;$(id+"G").textContent=PF.grp||"Group";$(id+"G").classList.toggle("on",!!g);$(id+"E").classList.toggle("on",!g);load();};
+  const load=async()=>{box.innerHTML="Loading…";await lbFlush();
+    try{const d=await lbGet(b,p,g);if(!$(id))return;
+      const rows=d.top.map(r=>`<tr${r.me?' style="color:var(--gold);font-weight:800"':""}><td style="width:28px">${r.rank}</td><td style="text-align:left">${esc(r.name)}</td><td style="text-align:right">${fmt(r.v)}</td></tr>`).join("");
+      const you=d.you&&!d.top.some(r=>r.me)?`<tr style="color:var(--gold);font-weight:800"><td>${d.you.rank}</td><td style="text-align:left">${esc(PF.name||"You")}</td><td style="text-align:right">${fmt(d.you.v)}</td></tr>`:"";
+      box.innerHTML=(d.n?`<table class="lb">${rows}${you}</table><div style="font-size:11px;color:#8f98ae;margin-top:-8px">${d.n} player${d.n===1?"":"s"}${g?" in "+esc(g):""}</div>`:`<div style="padding:8px 0">No scores yet${g?" in "+esc(g):""}. Be the first!</div>`)
+        +(!PF.name?`<button class="mbtn" id="${id}N" style="margin-top:6px"><b>Add your name to join the board</b></button>`:"");
+      if($(id+"N"))$(id+"N").onclick=()=>askName(()=>{lbFlush().then(()=>{});b==="weekly"?weeklyIntro():dailyIntro();});
+    }catch(e){if($(id))box.innerHTML=`<div style="padding:8px 0">Leaderboard needs a signal. Your score will be sent next time you're online.</div>`;}};
+  $(id+"E").onclick=()=>{ac();set("");};
+  $(id+"G").onclick=()=>{ac();if(!PF.grp){lbGroupEdit(()=>set(PF.grp||""));return;}if(g){lbGroupEdit(()=>set(PF.grp||""));return;}set(PF.grp);};
+  load();}
+function lbGroupEdit(done){const cur=PF.grp||"";
+  const box=document.createElement("div");box.style.cssText="position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center";
+  box.innerHTML=`<div style="background:#1e2436;border:2px solid #3b4563;border-radius:16px;padding:16px;width:min(320px,86vw);color:#fff;text-align:center"><b style="font-size:17px">Group code</b><p style="font-size:12px;color:#aab1c4">Share a code with family or friends to get your own leaderboard. Letters and numbers, up to 12.</p><input id="grpIn" maxlength="12" value="${esc(cur)}" placeholder="e.g. PRATT" style="width:100%;font-size:18px;padding:10px;border-radius:12px;border:2px solid #3b4563;background:#2a324b;color:#fff;text-transform:uppercase;-webkit-user-select:text;user-select:text"><div style="display:flex;gap:8px;margin-top:10px"><button class="mbtn" id="grpNo" style="margin:0;flex:1"><b>${cur?"Leave group":"Cancel"}</b></button><button class="mbtn gold" id="grpOk" style="margin:0;flex:1"><b>Save</b></button></div></div>`;
+  document.body.appendChild(box);setTimeout(()=>{const i=$("grpIn");if(i)i.focus();},50);
+  const close=()=>{box.remove();done&&done();};
+  $("grpOk").onclick=()=>{PF.grp=($("grpIn").value||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,12);savePF();
+    const q=PF.lbq=PF.lbq||[];if(PF.wk&&PF.wk.best!=null&&!q.some(x=>x.b==="weekly"))q.push({b:"weekly",p:String(PF.wk.id),v:PF.wk.best});
+    if(PF.daily&&PF.daily.best!=null&&!q.some(x=>x.b==="daily"))q.push({b:"daily",p:PF.daily.key,v:PF.daily.best});savePF();close();};
+  $("grpNo").onclick=()=>{if(cur){PF.grp="";savePF();}close();};}
+const ftFmt=v=>v===0?"ACE":`${Math.round(v)} ft`;
+function dailyIntro(){const st=dailyState(),sp=dailySpec(),left=3-st.tries;
+  openCard("📅 Daily Challenge",`${sp.course.icon} ${sp.name} · ${sp.course.name} · closest to the pin`,
+   `<div class="tiles">${tile("Today's best",st.best==null?"-":ftFmt(st.best))}${tile("Tries left",Math.max(0,left))}${tile("New hole","Every day")}</div>`+lbBlock("lbD")+`<button class="mbtn" id="dBack" style="margin-top:8px"><b>Back</b></button>`,
+   left>0?`Play try ${st.tries+1} of 3`:"Back tomorrow",()=>{if(left>0){closeCard();startDaily();}else mainMenu();});
+  lbWire("lbD","daily",sp.key,ftFmt);$("dBack").onclick=()=>{ac();mainMenu();};}
 // ---- career season: a calendar of tour events, season points, a rival and a trophy cabinet ----
 const ordn=n=>n+((n%100>=11&&n%100<=13)?"th":(["th","st","nd","rd"][n%10]||"th"));
 const CPTS=[25,18,15,12,10,8,6,4,2,1];
@@ -2184,9 +2224,9 @@ function weeklyIntro(){const st=wkState(),sp=weeklySpec(st.id),c=COURSES.find(x=
   openCard("🗓️ Weekly Tournament",`${c.icon} ${c.name} · holes ${sp.start+1} to ${sp.start+sp.len} · par ${par}`,
    `<div class="tiles">${tile("Your best",st.best==null?"-":tp(st.best-par),st.best==null?"":st.best+" shots")}${tile("Entries left",left)}${tile("Conditions",COND[sp.wx].icon+(sp.g!=="normal"?" "+sp.g:""))}</div>
    <p style="font-size:12px;color:#8f98ae;text-align:left">Everyone gets the same holes, pins, wind and ground all week. Yellow tees, half XP. Your best entry counts, and you can send it to friends to try to beat, ghost and all. New tournament every Monday.</p>
-   ${st.best!=null?`<button class="mbtn" id="wkSend"><b>📨 Send my best to friends</b></button>`:""}<button class="mbtn" id="wkBack" style="margin-top:8px"><b>Back</b></button>`,
+   ${lbBlock("lbW")}${st.best!=null?`<button class="mbtn" id="wkSend"><b>📨 Send my best to friends</b></button>`:""}<button class="mbtn" id="wkBack" style="margin-top:8px"><b>Back</b></button>`,
    left>0?`Play entry ${st.tries+1}`:"No entries left",()=>{if(left>0)startWeekly(null);else mainMenu();});
-  if($("wkSend"))$("wkSend").onclick=()=>sendWeekly();$("wkBack").onclick=()=>{ac();mainMenu();};}
+  if($("wkSend"))$("wkSend").onclick=()=>sendWeekly();$("wkBack").onclick=()=>{ac();mainMenu();};lbWire("lbW","weekly",st.id,v=>`${tp(v-par)} (${v})`);}
 function sendWeekly(){const st=wkState();if(st.best==null)return;askName(nm=>{const sp=weeklySpec(st.id),c=COURSES.find(x=>x.id===sp.course),par=c.defs.slice(sp.start,sp.start+sp.len).reduce((a,d)=>a+d.par,0);
   const url=baseURL()+"#wk="+b64e({id:st.id,nm,sc:st.bsc,gh:st.gh});shareLink(`🗓️ ${nm} shot ${st.best} (${tp(st.best-par)}) in this week's Golf Classic Weekly at ${c.name}. Same holes, same wind. Can you beat it?`,url);});}
 function weeklyLink(o){const st=wkState();if(!o||o.id!==st.id){toast("That weekly link is from an old week, here's this week's");weeklyIntro();return;}
@@ -2202,13 +2242,14 @@ function weeklyHoleCard(){
   const xpLine=`<br><b style="color:var(--gold)">+${gx} XP</b>`+(ups?` <b style="color:#7dde6a">⭐ Level ${PF.level}!</b>`:"");
   if(!last){saveRound("tee",{hi:HI+1});openCard(scoreName(d,s),`Weekly · hole ${HI-WKS.start+1} of ${WKS.len} · ${s} stroke${s>1?"s":""}${xpLine}${chL}`,"","Next hole",()=>startHole(HI+1));return;}
   clearSave();const idx=[...Array(WKS.len)].map((_,k)=>WKS.start+k),tot=idx.reduce((a,i)=>a+scores[i],0),par=idx.reduce((a,i)=>a+HOLES[i].par,0),st=wkState();
-  let nb=false;if(st.best==null||tot<st.best){st.best=tot;st.bsc=idx.map(i=>scores[i]);st.gh=GHREC?idx.map(i=>GHREC[i].map(r=>[...r.s,...r.l,...(r.e||r.l)].map(v=>Math.round(v*2)/2).concat(Math.round(r.a*2)/2))):null;nb=true;}savePF();
+  const wkFmt=v=>`${tp(v-par)} (${v})`;let nb=false;if(st.best==null||tot<st.best){st.best=tot;st.bsc=idx.map(i=>scores[i]);st.gh=GHREC?idx.map(i=>GHREC[i].map(r=>[...r.s,...r.l,...(r.e||r.l)].map(v=>Math.round(v*2)/2).concat(Math.round(r.a*2)/2))):null;nb=true;}savePF();
   const vs=CH?(()=>{const th=idx.reduce((a,i)=>a+(CH.sc[i]||0),0);return `<div class="newbest" style="font-size:16px">${tot<th?`🏆 You beat ${esc(CH.nm)} by ${th-tot}!`:tot>th?`${esc(CH.nm)} wins by ${tot-th}`:`All square with ${esc(CH.nm)}`}</div>`;})():"";
   if(tot<par)setTimeout(()=>{crowd.cheer();burst(150,true);},300);
+  lbSubmit("weekly",st.id,st.best);
   openCard(nb?"🗓️ New weekly best!":"🗓️ Weekly round done",`${tot} shots (${tp(tot-par)}) · best this week ${st.best} (${tp(st.best-par)})`,
-   vs+`<div class="tiles">${tile("This round",tot,tp(tot-par))}${tile("Week best",st.best,tp(st.best-par))}${tile("Entries left",Math.max(0,WK_TRIES-st.tries))}</div><button class="mbtn gold" id="wkSend2"><b>📨 Send my best to friends</b><span>They play the same holes with your ghost</span></button>`,
+   vs+`<div class="tiles">${tile("This round",tot,tp(tot-par))}${tile("Week best",st.best,tp(st.best-par))}${tile("Entries left",Math.max(0,WK_TRIES-st.tries))}</div>${lbBlock("lbW2")}<button class="mbtn gold" id="wkSend2"><b>📨 Send my best to friends</b><span>They play the same holes with your ghost</span></button>`,
    "Main menu",mainMenu);
-  setTimeout(()=>{const b=$("wkSend2");if(b)b.onclick=()=>sendWeekly();},0);
+  setTimeout(()=>{const b=$("wkSend2");if(b)b.onclick=()=>sendWeekly();lbWire("lbW2","weekly",st.id,wkFmt);},0);
 }
 // pick a course, then carry on into the chosen mode
 let PICK=null;
