@@ -679,15 +679,19 @@ function setCourse(id,early){
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c,true);}
 
 /* ---------------- canvas ---------------- */
-const cv=$("c"),ctx=cv.getContext("2d");
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=30;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
-  DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth;H=innerHeight;
+  DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+"px";cv.style.height=H+"px";
   topH=$("top").offsetHeight;safeB=$("sab").offsetHeight;cy0=topH+(H-topH)/2;
   for(const h of HOLES)h.mini=null;
 }
 addEventListener("resize",resize);
+// iOS home-screen apps sometimes report a zero or stale size on launch, or drop the canvas after a long time in the background.
+addEventListener("pageshow",()=>setTimeout(resize,50));document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(resize,50);});
+let FRESH=0;function freshCanvas(){FRESH++;const n=document.createElement("canvas");n.id="c";cv.replaceWith(n);cv=n;ctx=cv.getContext("2d");resize();}
+cv.addEventListener("contextlost",()=>setTimeout(freshCanvas,100));
 
 /* ---------------- audio ---------------- */
 let AC=null;
@@ -2125,7 +2129,20 @@ function drawCloseUp(){
 
 /* ---------------- loop ---------------- */
 let last=performance.now();
-function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(HOLE){update(dt);render();}requestAnimationFrame(frame);}
+let FERR=0,FN=0;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;if(!HOLE)return;
+  const w=innerWidth||W,h=innerHeight||H;if(Math.abs(w-W)>1||Math.abs(h-H)>1||!cv.width||!cv.height)resize();
+  if(![cam.x,cam.y,cam.s].every(Number.isFinite)||cam.s<=0){cam.x=ball.x;cam.y=ball.y;cam.s=1.2;}
+  if(![ball.x,ball.y].every(Number.isFinite)){ball.x=HOLE.tee.x;ball.y=HOLE.tee.y+0.5;ball.h=0;}
+  try{update(dt);render();FERR=0;
+    if(++FN%180===0&&phase!=="flight"){const p=ctx.getImageData(cv.width>>1,cv.height-10,1,1).data;if(p[3]===0)freshCanvas();}}
+  catch(e){FERR++;if(FERR===1)try{localStorage.setItem("golf-last-err",`b${BUILD} ${COURSE&&COURSE.id} h${HI} ${phase}: ${e&&e.message} @ ${(e&&e.stack||"").split("\n").slice(0,3).join(" | ")}`.slice(0,600));}catch(_){}
+    if(FERR===20)crashCard(e);}}
+function crashCard(e){const msg=(localStorage.getItem("golf-last-err")||String(e)).slice(0,400);
+  openCard("😬 Something went wrong","The game hit an error drawing this hole",`<p style="font-size:13px;color:#c3c9da">Send a screenshot of this to whoever shared the game so it can be fixed.</p><pre style="white-space:pre-wrap;font-size:11px;background:#1d2438;border-radius:10px;padding:8px;color:#ffb3a8;-webkit-user-select:text;user-select:text">${esc(msg)}</pre>
+   <button class="mbtn" id="crHole"><b>🔄 Restart this hole</b></button><button class="mbtn" id="crMenu" style="margin-top:6px"><b>Back to menu</b><span>Ends this round</span></button>`,null,null);
+  $("crHole").onclick=()=>{FERR=0;freshCanvas();closeCard();try{startHole(HI);phase="aim";updateHUD();}catch(_){}};
+  $("crMenu").onclick=()=>{FERR=0;try{clearSave();}catch(_){}freshCanvas();mainMenu();};}
 resize();
 let CAREV=null,GHREC=null,GA=null,GND="normal",RSEED=null,TIER=null,FIELD=[],RXP=0,RUPS=0,DAILY_PREV=null,RW=[],CH=null,PP=null;
 // ---- saved round: continue where you left off ----
@@ -2250,7 +2267,7 @@ function mainMenu(){
     <button class="mtile" id="mCar"><span class="ic">🏅</span><b>Career</b><span>${PF.car&&!PF.car.done?(()=>{const tb=careerTable(),me=tb.find(r=>r.me);return `Season ${PF.car.season} · ${ordn(me.rank)} · ${me.pts} pts`;})():"Season calendar, rival, trophies"}</span></button>
     <button class="mtile" id="mPass"><span class="ic">👨‍👩‍👧</span><b>Pass &amp; play</b><span>2 to 4 on one phone</span></button>
    </div>
-   <button id="mPaste" style="display:block;margin:10px auto 0;background:none;border:0;color:#9fb0d0;font-size:12.5px;font-weight:700;text-decoration:underline">📋 Paste a friend's link</button>
+   <button id="mPaste" style="display:block;margin:10px auto 0;background:none;border:0;color:#9fb0d0;font-size:12.5px;font-weight:700;text-decoration:underline">📋 Paste a friend's link</button><div style="text-align:center;font-size:10.5px;color:#5d6785;margin-top:6px">Build ${BUILD}</div>
    <div class="mbar">
     <button id="mPlayer"><span class="ic">🏌️</span>Player${PF.points?`<i class="bd">${PF.points}</i>`:""}</button>
     <button id="mShop"><span class="ic">🛒</span>Shop</button>
