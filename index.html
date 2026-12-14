@@ -1380,7 +1380,7 @@ function holeCard(){
     const full=firstHole===0&&HOLES.every((h,i)=>scores[i]!=null);let best="";
     if(full){PF.done=PF.done||{};PF.done[COURSE.id]=1;savePF();if(RCOURSES().every(c=>PF.done[c.id]))ach("tourist");
       if(RS.fw[1]&&RS.fw[0]===RS.fw[1])ach("fairways");if(!RS.three)ach("nothree");if(t.d<0)ach("underpar");if(t.d<0&&TEE==="white")ach("whiteunder");}
-    if(full){ST.rounds++;ST.roundTotal+=t.ts;{const c=ST.x.crs[COURSE.id]=ST.x.crs[COURSE.id]||[0,0,99];c[0]+=t.d;c[1]++;if(t.d<c[2])c[2]=t.d;}const bt=ST.bestByTee[CK()];if(!bt||t.ts<bt.score){ST.bestByTee[CK()]={score:t.ts,toPar:t.d,mode:MODE,date:new Date().toLocaleDateString("en-GB")};best=`<div class="newbest">🏆 New best ${recMode()==="tour"?"tournament":"practice"} round from the ${TEES[TEE].name.toLowerCase()} tees!</div>`;}saveStats();}
+    if(full){if(HOLES.length===9){ST.rounds++;ST.roundTotal+=t.ts;}{const c=ST.x.crs[COURSE.id]=ST.x.crs[COURSE.id]||[0,0,99];c[0]+=t.d;c[1]++;if(t.d<c[2])c[2]=t.d;}const bt=ST.bestByTee[CK()];if(!bt||t.ts<bt.score){ST.bestByTee[CK()]={score:t.ts,toPar:t.d,mode:MODE,date:new Date().toLocaleDateString("en-GB")};best=`<div class="newbest">🏆 New best ${recMode()==="tour"?"tournament":"practice"} round from the ${TEES[TEE].name.toLowerCase()} tees!</div>`;}saveStats();}
     const avgD=RS.drives.length?Math.round(RS.drives.reduce((a,b)=>a+b,0)/RS.drives.length)+"y":"-",prox=RS.prox.length?ftxt(RS.prox.reduce((a,b)=>a+b,0)/RS.prox.length):"-";
     const rs=`<div class="tiles">${tile("Fairways",`${RS.fw[0]}/${RS.fw[1]}`)}${tile("Greens in reg",`${RS.gir[0]}/${RS.gir[1]}`)}${tile("Putts",RS.putts)}${tile("Avg drive",avgD)}${tile("Avg proximity",prox,"on greens in reg")}${tile("Best round",ST.bestByTee[CK()]?ST.bestByTee[CK()].score:"-",TEES[TEE].name+" tees · "+(recMode()==="tour"?"tournament":"practice"))}</div>`;
     if(t.d<0)setTimeout(()=>{crowd.cheer();burst(150,true);},300);
@@ -2407,7 +2407,7 @@ function weeklyHoleCard(){
 /* ---------------- course designer ---------------- */
 const CD_TH=[["parkland","🌳 Parkland"],["desert","🏜️ Desert"],["links","🏰 Links"],["alpine","🏔️ Alpine"],["jungle","🌴 Jungle"],["ice","🧊 Ice"],["night","🌙 Night"],["xmas","🎄 Snow"]];
 const CD_LEN={3:[120,240],4:[300,500],5:[450,620]};
-function cdHole(p,i){return {p,L:p===3?175:p===4?410:540,b:[0,1,-1,0,2,0,-1,1,-2][i%9],w:1,t:2,g:1,s:0,bk:[],wt:[]};}
+function cdHole(p,i){return {sd:Math.floor(Math.random()*90000)+1000,p,L:p===3?175:p===4?410:540,b:[0,1,-1,0,2,0,-1,1,-2][i%9],w:1,t:2,g:1,s:0,bk:[],wt:[]};}
 function cdDefault(){return {n:"My Course",th:"parkland",h:[4,3,5,4,4,3,4,5,4].map((p,i)=>cdHole(p,i))};}
 function cdX(hs,t){return hs.b*(hs.p===3?0.035:0.075)*hs.L*(t*t*(3-2*t));}
 // dogleg: dl ±1 dogleg, ±2 sharp dogleg, ±3 double (S-bend); dc corner 0 early, 1 middle, 2 late. Heading 0 = straight up, + = right.
@@ -2428,7 +2428,7 @@ function cdDef(hs,i){const L=hs.L,fw=[13,18,24][hs.w]-(hs.p===3?2:0),gr=[11,14,1
   const t0=hs.p===3?Math.max(0.55,1-(gr+45)/L):Math.min(0.3,70/L),t1=1-(gr+4)/L;
   const fairway=[ts(t0,t1,cn.length?8:4).map(t=>R(P(t)))];
   const [ex,ey]=P(1),[qx,qy]=P(0.97),ux=ex-qx,uy=ey-qy,ul=Math.hypot(ux,uy),tr=P(0.07);
-  return {name:["The Opener","Second Wind","Halfway Hut","Long Haul","Tight Squeeze","Lucky Seven","Water Way","Home Stretch","The Finale"][i]||`Hole ${i+1}`,par:hs.p,seed:31000+i*17,tee:{x:0,y:0},teeR:{x:tr[0],y:tr[1]},corners:cn.length?cn.map(t=>{const p=P(t);return{x:p[0],y:p[1]};}):undefined,teeW:{x:0,y:-Math.min(30,L*0.06)},teeB:{x:0,y:-Math.min(48,L*0.1)},
+  return {name:(hs.nm&&String(hs.nm).slice(0,20))||["The Opener","Second Wind","Halfway Hut","Long Haul","Tight Squeeze","Lucky Seven","Water Way","Home Stretch","The Finale"][i]||`Hole ${i+1}`,par:hs.p,seed:Number.isFinite(hs.sd)?hs.sd:31000+i*17,tee:{x:0,y:0},teeR:{x:tr[0],y:tr[1]},corners:cn.length?cn.map(t=>{const p=P(t);return{x:p[0],y:p[1]};}):undefined,teeW:{x:0,y:-Math.min(30,L*0.06)},teeB:{x:0,y:-Math.min(48,L*0.1)},
     line,fairway,fwHalf:fw,green:{x:ex,y:ey,r:gr,ph:i*0.9},pin:{x:ex+ux/ul*gr*0.25+(i%2?3:-3)*uy/ul,y:ey+uy/ul*gr*0.25-(i%2?3:-3)*ux/ul},ob:fw+60,
     bunkers:[...hs.bk.map(([x,y,z])=>({x,y,rx:[5,7.5,10][z],ry:[3.2,4.6,6.2][z],rot:((Math.abs(x)*7+y)%10)/10-0.5})),...(hs.bp||[]).map(cdBlob)],
     water:[...hs.wt.map(([x,y,z])=>({x,y,rx:[11,18,27][z],ry:[7,11,16][z],rot:((Math.abs(x)+y)%10)/20-0.25})),...(hs.wp||[]).map(cdBlob)],creeks:[],
@@ -2438,17 +2438,24 @@ function cdCourse(id,spec,icon){let c=COURSES.find(x=>x.id===id);
   if(!c){c={id,custom:true,tiers:[]};COURSES.push(c);}
   c.name=spec.n||"My Course";c.icon=icon;c.theme=THEMES[spec.th]?spec.th:"parkland";c.defs=spec.h.map(cdDef);delete c.holes;
   if(COURSE&&COURSE.id===id)setCourse(id,true);}
-function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length===9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6&&[h.bp||[],h.wp||[]].every(a=>Array.isArray(a)&&a.length<=8&&a.every(f=>Array.isArray(f)&&f.length>=6&&f.length<=64&&f.every(Number.isFinite))));}
-function cdInit(){try{if(cdValid(PF.myc))cdCourse("mine",PF.myc,"🛠️");if(cdValid(PF.fcd))cdCourse("friend",PF.fcd,"🧩");
-  const c=localStorage.getItem("parkland-classic-course");if((c==="mine"||c==="friend")&&COURSES.find(x=>x.id===c)){setCourse(c,true);}}catch(e){}}
+function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length>=1&&v.h.length<=9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6&&[h.bp||[],h.wp||[]].every(a=>Array.isArray(a)&&a.length<=8&&a.every(f=>Array.isArray(f)&&f.length>=6&&f.length<=64&&f.every(Number.isFinite))));}
+const CD_MAX=6,cdId=i=>i?"mine"+i:"mine",CDC=()=>PF.mycs[PF.mycI]||PF.mycs[0];
+function cdMigrate(){if(!Array.isArray(PF.mycs)){PF.mycs=cdValid(PF.myc)?[PF.myc]:[];delete PF.myc;}PF.mycs=PF.mycs.filter(cdValid).slice(0,CD_MAX);if(!(PF.mycI>=0&&PF.mycI<PF.mycs.length))PF.mycI=0;}
+function cdSync(){for(let i=COURSES.length-1;i>=0;i--)if(/^mine\d*$/.test(COURSES[i].id))COURSES.splice(i,1);
+  PF.mycs.forEach((c,i)=>cdCourse(cdId(i),c,"🛠️"));if(COURSE&&/^mine\d*$/.test(COURSE.id)&&!COURSES.find(c=>c.id===COURSE.id))setCourse("parkland",true);}
+function cdSpecFor(id){if(id==="friend")return PF.fcd;const m=/^mine(\d*)$/.exec(id);return m?PF.mycs[+(m[1]||0)]:null;}
+function cdInit(){try{cdMigrate();cdSync();if(cdValid(PF.fcd))cdCourse("friend",PF.fcd,"🧩");
+  const c=localStorage.getItem("parkland-classic-course");if((/^mine\d*$/.test(c)||c==="friend")&&COURSES.find(x=>x.id===c)){setCourse(c,true);}}catch(e){}}
 let CDH=0,CDT="bunker",CDZ=1;
-function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
-  const C=PF.myc,hs=C.h[CDH],par=C.h.reduce((a,h)=>a+h.p,0),yd=C.h.reduce((a,h)=>a+h.L,0);
+function designer(){cdMigrate();if(!PF.mycs.length){PF.mycs=[cdDefault()];PF.mycI=0;savePF();cdSync();}
+  const C=CDC(),CI=PF.mycI,CID=cdId(CI);if(CDH>=C.h.length)CDH=C.h.length-1;const hs=C.h[CDH],par=C.h.reduce((a,h)=>a+h.p,0),yd=C.h.reduce((a,h)=>a+h.L,0);
   const ch=(id,opts,v)=>`<div class="chips" id="${id}" style="gap:4px">${opts.map(([k,l])=>`<button class="chip${String(k)===String(v)?" on":""}" data-v="${k}" style="padding:5px 9px;font-size:13px">${l}</button>`).join("")}</div>`;
-  const body=`<div style="display:flex;gap:6px;margin-bottom:8px"><input id="cdName" maxlength="22" value="${esc(C.n)}" style="flex:1;font-size:15px;padding:8px 10px;border-radius:10px;border:2px solid #3b4563;background:#2a324b;color:#fff;-webkit-user-select:text;user-select:text"></div>
+  const others=PF.mycs.map((c,i)=>[i,c]).filter(([i,c])=>i!==CI&&c.h.length<9);
+  const body=`<div class="plab" style="margin-top:0">Your courses</div>${ch("cdC",[...PF.mycs.map((c,i)=>[i,`🛠️ ${esc(c.n)} <small style="opacity:.7">${c.h.length}</small>`]),...(PF.mycs.length<CD_MAX?[["new","＋ New course"]]:[])],CI)}
+   <div style="display:flex;gap:6px;margin:8px 0"><input id="cdName" maxlength="22" value="${esc(C.n)}" style="flex:1;font-size:15px;padding:8px 10px;border-radius:10px;border:2px solid #3b4563;background:#2a324b;color:#fff;-webkit-user-select:text;user-select:text"></div>
    ${ch("cdTh",CD_TH,C.th)}
-   <div class="plab" style="margin-top:8px">Hole · par ${par} · ${yd.toLocaleString("en-GB")}y</div>
-   ${ch("cdH",C.h.map((h,i)=>[i,`${i+1}<small style="opacity:.7"> p${h.p}</small>`]),CDH)}
+   <div class="plab" style="margin-top:8px">${C.h.length} hole${C.h.length>1?"s":""} · par ${par} · ${yd.toLocaleString("en-GB")}y</div>
+   ${ch("cdH",[...C.h.map((h,i)=>[i,`${i+1}<small style="opacity:.7"> p${h.p}</small>`]),...(C.h.length<9?[["add","＋ Add hole"]]:[])],CDH)}
    <div style="position:relative;margin:8px 0 4px"><canvas id="cdCv" style="position:static;inset:auto;width:100%;height:330px;border-radius:12px;display:block;touch-action:none"></canvas>
     <div style="position:absolute;left:8px;top:8px;background:rgba(20,24,36,.75);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700">Hole ${CDH+1} · Par ${hs.p} · ${hs.L}y</div>
     <button id="cdUndo" class="cdz" style="position:absolute;right:8px;top:8px;width:auto;padding:0 10px;font-size:14px" ${CDU.length?"":"disabled"}>↶ Undo</button>
@@ -2456,6 +2463,7 @@ function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
    <p style="font-size:11.5px;color:#8f98ae;margin:0 0 4px">Tap to stamp a hazard, or choose Draw and trace your own shape. Tap one to remove it. Pinch or use ＋ to zoom.</p>
    ${ch("cdT",[["bunker","🏖️ Bunker"],["water","💧 Water"]],CDT)}<div style="height:4px"></div>${ch("cdM",[["stamp","⚪ Stamp"],["draw","✏️ Draw your own"]],CDM)}<div style="height:4px"></div>
    ${CDM==="draw"?`<p style="font-size:11.5px;color:#c3c9da;margin:0">Drag a finger round the shape you want. Use two fingers to zoom and move.</p>`:ch("cdZ",[[0,"Small"],[1,"Medium"],[2,"Large"]],CDZ)}
+   <div class="plab">Hole name</div><input id="cdHn" maxlength="20" placeholder="${esc(cdDef(hs,CDH).name)}" value="${esc(hs.nm||"")}" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px 10px;border-radius:10px;border:2px solid #3b4563;background:#2a324b;color:#fff;-webkit-user-select:text;user-select:text">
    <div class="plab">Par</div>${ch("cdP",[[3,"Par 3"],[4,"Par 4"],[5,"Par 5"]],hs.p)}
    <div class="plab">Length: <b id="cdLv">${hs.L}y</b> from the yellow tees</div><input type="range" id="cdL" min="${CD_LEN[hs.p][0]}" max="${CD_LEN[hs.p][1]}" step="5" value="${hs.L}" style="width:100%">
    <div class="plab">Shape${hs.dl&&hs.p>3?" (off while a dogleg is set)":""}</div>${ch("cdB",[[-2,"↖↖ Curve left"],[-1,"↖ Slight left"],[0,"⬆ Straight"],[1,"↗ Slight right"],[2,"↗↗ Curve right"]],hs.dl&&hs.p>3?"x":hs.b)}
@@ -2466,28 +2474,44 @@ function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
    <div class="plab">Green</div>${ch("cdG",[[0,"Small"],[1,"Medium"],[2,"Large"]],hs.g)}
    <div class="plab">Green slope</div>${ch("cdS",[[-2,"⇇"],[-1,"←"],[0,"Flat"],[1,"→"],[2,"⇉"]],hs.s)}
    <div style="display:flex;gap:6px;margin-top:10px"><button class="mbtn" id="cdClr" style="margin:0;flex:1"><b>Clear hazards</b></button><button class="mbtn" id="cdNew" style="margin:0;flex:1"><b>Reset hole</b></button></div>
-   <button class="mbtn gold" id="cdPlay" style="margin-top:8px"><b>⛳ Play my course</b><span>Practice round, your conditions</span></button>
-   <button class="mbtn" id="cdShare" style="margin-top:6px"><b>🔗 Share my course</b><span>Friends can play it from the link</span></button>
+   <div class="plab">This hole in the course</div>
+   <div style="display:flex;gap:6px"><button class="mbtn" id="cdMl" style="margin:0;flex:1;font-size:14px;padding:10px 4px" ${CDH>0?"":"disabled"}><b>◀ Earlier</b></button><button class="mbtn" id="cdMr" style="margin:0;flex:1;font-size:14px;padding:10px 4px" ${CDH<C.h.length-1?"":"disabled"}><b>Later ▶</b></button><button class="mbtn" id="cdDel" style="margin:0;flex:1;font-size:14px;padding:10px 4px" ${C.h.length>1?"":"disabled"}><b>🗑️ Remove</b></button></div>
+   <div class="plab">Save a copy of this hole to</div>
+   ${ch("cdCp",[...others.map(([i,c])=>[i,`🛠️ ${esc(c.n)}`]),...(C.h.length<9?[["self","This course"]]:[]),...(PF.mycs.length<CD_MAX?[["new","＋ A new course"]]:[])],"x")}
+   <button class="mbtn gold" id="cdPlay" style="margin-top:12px"><b>⛳ Play ${esc(C.n)}</b><span>Practice round on all ${C.h.length} hole${C.h.length>1?"s":""}</span></button>
+   <button class="mbtn" id="cdShare" style="margin-top:6px"><b>🔗 Share this course</b><span>Friends can play it from the link</span></button>
+   ${PF.mycs.length>1?`<button class="mbtn" id="cdDc2" style="margin-top:6px"><b>🗑️ Delete this course</b></button>`:""}
    <button class="mbtn" id="cdBack" style="margin-top:6px"><b>Back</b></button>`;
   const bx=document.querySelector("#card .box")||document.querySelector(".box"),st=bx&&bx.dataset.cd?bx.scrollTop:0;
-  openCard("🛠️ Course Designer","Build your own 9 holes",body,null,null);
+  openCard("🛠️ Course Designer","Build courses of up to 9 holes",body,null,null);
   if(bx){bx.dataset.cd=1;bx.scrollTop=st;}
-  const save=(redraw)=>{const j=JSON.stringify(C);if(CDLAST&&j!==CDLAST){CDU.push(CDLAST);if(CDU.length>40)CDU.shift();}CDLAST=j;savePF();cdCourse("mine",C,"🛠️");if(redraw)designer();else{cdDraw();$("cdUndo").disabled=!CDU.length;}};
+  const save=(redraw)=>{const j=JSON.stringify(C);if(CDLAST&&j!==CDLAST){CDU.push(CDLAST);if(CDU.length>40)CDU.shift();}CDLAST=j;savePF();cdCourse(CID,C,"🛠️");if(redraw)designer();else{cdDraw();$("cdUndo").disabled=!CDU.length;}};
   if(!CDLAST)CDLAST=JSON.stringify(C);
-  $("cdUndo").onclick=()=>{if(!CDU.length)return;ac();const j=CDU.pop();PF.myc=JSON.parse(j);CDLAST=j;savePF();cdCourse("mine",PF.myc,"🛠️");designer();};
+  $("cdUndo").onclick=()=>{if(!CDU.length)return;ac();const j=CDU.pop();PF.mycs[CI]=JSON.parse(j);CDLAST=j;savePF();cdCourse(CID,PF.mycs[CI],"🛠️");designer();};
   const zoomBy=f=>{CDZM.z=clamp(CDZM.z*f,1,6);cdDraw();};$("cdZi").onclick=()=>zoomBy(1.6);$("cdZo").onclick=()=>zoomBy(1/1.6);$("cdZr").onclick=()=>{CDZM.z=1;cdDraw();};
   const wire=(id,f)=>$(id)&&$(id).querySelectorAll(".chip").forEach(b=>b.onclick=()=>{ac();f(b.dataset.v);});
-  wire("cdTh",v=>{C.th=v;save(true);});wire("cdH",v=>{CDH=+v;designer();});
+  const fresh=()=>{CDU=[];CDLAST=null;CDH=0;};
+  wire("cdC",v=>{if(v==="new"){PF.mycs.push({n:`Course ${PF.mycs.length+1}`,th:C.th,h:[cdHole(4,0)]});PF.mycI=PF.mycs.length-1;savePF();cdSync();toast("New course: add holes with ＋ Add hole");}else PF.mycI=+v;fresh();designer();});
+  wire("cdTh",v=>{C.th=v;save(true);});wire("cdH",v=>{if(v==="add"){if(C.h.length>=9)return;C.h.push(cdHole([4,3,5,4][C.h.length%4],C.h.length));CDH=C.h.length-1;save(true);}else{CDH=+v;designer();}});
+  $("cdHn").onchange=e=>{const v=e.target.value.trim().slice(0,20);if(v)hs.nm=v;else delete hs.nm;save(true);};
+  const mvH=d=>{const j=CDH+d;if(j<0||j>=C.h.length)return;[C.h[CDH],C.h[j]]=[C.h[j],C.h[CDH]];CDH=j;save(true);};
+  $("cdMl").onclick=()=>{ac();mvH(-1);};$("cdMr").onclick=()=>{ac();mvH(1);};
+  $("cdDel").onclick=()=>{const b=$("cdDel");if(C.h.length<2)return;if(!b.dataset.c){b.dataset.c=1;b.innerHTML="<b>Tap again</b>";return;}C.h.splice(CDH,1);CDH=Math.max(0,CDH-1);save(true);};
+  wire("cdCp",v=>{const cp=JSON.parse(JSON.stringify(hs));
+    if(v==="self"){if(C.h.length>=9)return;C.h.push(cp);CDH=C.h.length-1;save(true);return toast("Hole copied to the end of this course");}
+    if(v==="new"){PF.mycs.push({n:`Course ${PF.mycs.length+1}`,th:C.th,h:[cp]});savePF();cdSync();toast(`Saved to a new course, "Course ${PF.mycs.length}"`);return designer();}
+    const T=PF.mycs[+v];if(!T||T.h.length>=9)return toast("That course already has 9 holes");T.h.push(cp);savePF();cdCourse(cdId(+v),T,"🛠️");toast(`Saved as hole ${T.h.length} of ${T.n}`);designer();});
+  if($("cdDc2"))$("cdDc2").onclick=()=>{const b=$("cdDc2");if(!b.dataset.c){b.dataset.c=1;b.innerHTML=`<b>Tap again to delete ${esc(C.n)}</b>`;return;}PF.mycs.splice(CI,1);PF.mycI=0;savePF();cdSync();fresh();designer();};
   wire("cdT",v=>{CDT=v;designer();});wire("cdM",v=>{CDM=v;designer();});wire("cdZ",v=>{CDZ=+v;designer();});
   wire("cdP",v=>{hs.p=+v;hs.L=clamp(hs.L,...CD_LEN[hs.p]);if(hs.p===3&&hs.L>240)hs.L=180;save(true);});
   wire("cdB",v=>{hs.b=+v;hs.dl=0;save(true);});if($("cdD"))wire("cdD",v=>{hs.dl=+v;save(true);});if($("cdDc"))wire("cdDc",v=>{hs.dc=+v;save(true);});wire("cdW",v=>{hs.w=+v;save(true);});wire("cdTr",v=>{hs.t=+v;save(true);});wire("cdG",v=>{hs.g=+v;save(true);});wire("cdS",v=>{hs.s=+v;save(true);});
   $("cdL").oninput=e=>{hs.L=+e.target.value;$("cdLv").textContent=hs.L+"y";cdDraw();};$("cdL").onchange=()=>save(true);
   $("cdName").onchange=e=>{C.n=e.target.value.trim().slice(0,22)||"My Course";save(false);};
   $("cdClr").onclick=()=>{hs.bk=[];hs.wt=[];hs.bp=[];hs.wp=[];save(true);};
-  $("cdNew").onclick=()=>{C.h[CDH]=cdHole(hs.p,CDH);save(true);};
+  $("cdNew").onclick=()=>{C.h[CDH]=Object.assign(cdHole(hs.p,CDH),hs.nm?{nm:hs.nm}:{});save(true);};
   $("cdBack").onclick=()=>{ac();coursePick("Practice",practiceMenu);};
-  $("cdPlay").onclick=()=>{ac();cdCourse("mine",C,"🛠️");setCourse("mine");PR.hole=CDH;parts=[];startHole(CDH);phase="intro";updateHUD();PICK={mode:"Practice",next:practiceMenu};practiceMenu();};
-  $("cdShare").onclick=()=>{askName(nm=>{const url=baseURL()+"#cd="+b64e({...C,by:nm});shareLink(`🛠️ ${nm} built a golf course: "${C.n}" (par ${par}). Can you tame it?`,url);});};
+  $("cdPlay").onclick=()=>{ac();cdCourse(CID,C,"🛠️");setCourse(CID);PR.hole=CDH;parts=[];startHole(CDH);phase="intro";updateHUD();PICK={mode:"Practice",next:practiceMenu};practiceMenu();};
+  $("cdShare").onclick=()=>{askName(nm=>{const url=baseURL()+"#cd="+b64e({...C,by:nm});shareLink(`🛠️ ${nm} built a golf course: "${C.n}" (${C.h.length} hole${C.h.length>1?"s":""}, par ${par}). Can you tame it?`,url);});};
   const cv=$("cdCv"),PT=new Map();let mv=0,pd=0;
   const wAt=e=>{const r=cv.getBoundingClientRect();return cdW2((e.clientX-r.left)*CDV.k,(e.clientY-r.top)*CDV.k);};
   cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);PT.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -2532,7 +2556,7 @@ function designer(){if(!cdValid(PF.myc)){PF.myc=cdDefault();savePF();}
 }
 let CDM="stamp",CDS=null,CDV={k:1,s:1,ox:0,oy:0},CDZM={z:1,cx:0,cy:0,h:-1},CDU=[],CDLAST=null;
 function cdW2(px,py){const v=CDV;const x=(px-v.ox)/v.s,y=(v.oy-py)/v.s;return {x,y};}
-function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=PF.myc,hs=C.h[CDH],d=cdDef(hs,CDH),T=THEMES[C.th]||THEMES.parkland;
+function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=CDC(),hs=C.h[CDH],d=cdDef(hs,CDH),T=THEMES[C.th]||THEMES.parkland;
   const dpr=Math.min(3,devicePixelRatio||1),W2=cv.clientWidth*dpr,H2=cv.clientHeight*dpr;if(cv.width!==W2||cv.height!==H2){cv.width=W2;cv.height=H2;}
   const g=cv.getContext("2d"),pts=[...d.line,[d.teeB.x,d.teeB.y],[d.green.x,d.green.y+d.green.r]];
   let x0=Math.min(...pts.map(p=>p[0]))-d.ob*0.75,x1=Math.max(...pts.map(p=>p[0]))+d.ob*0.75,y0=d.teeB.y-12,y1=Math.max(...pts.map(p=>p[1]))+d.green.r+16;
@@ -2564,15 +2588,16 @@ function cdLink(o){if(!cdValid(o)){toast("That course link didn't work");return;
   PF.fcd=o;savePF();cdCourse("friend",o,"🧩");setCourse("friend");startHole(0);phase="intro";updateHUD();
   const par=o.h.reduce((a,h)=>a+h.p,0),yd=o.h.reduce((a,h)=>a+h.L,0);
   openCard(`🧩 ${esc(o.n)}`,`Built by ${esc(nm)}`,browserTip()+`<p style="font-size:14px;color:#c3c9da">A custom 9 holes: par ${par}, ${yd.toLocaleString("en-GB")} yards from the yellow tees. It's saved under <b>Practice</b> so you can play it again any time.</p>
-   <button class="mbtn" id="fcCopy" style="margin-top:4px"><b>✏️ Copy into my designer</b><span>Replaces your own course with this one so you can edit it</span></button>`,"Play it",()=>{PICK={mode:"Practice",next:practiceMenu};practiceMenu();});
-  wireTip();$("fcCopy").onclick=()=>{const b=$("fcCopy");if(b.dataset.c){PF.myc=JSON.parse(JSON.stringify(o));savePF();cdCourse("mine",PF.myc,"🛠️");CDH=0;designer();}else{b.dataset.c=1;b.innerHTML="<b>Tap again to replace your course</b>";}};}
+   <button class="mbtn" id="fcCopy" style="margin-top:4px"><b>✏️ Copy into my designer</b><span>Saves it as one of your courses so you can edit it</span></button>`,"Play it",()=>{PICK={mode:"Practice",next:practiceMenu};practiceMenu();});
+  wireTip();$("fcCopy").onclick=()=>{cdMigrate();if(PF.mycs.length>=CD_MAX)return toast(`You already have ${CD_MAX} courses. Delete one in the designer first`);
+    PF.mycs.push(JSON.parse(JSON.stringify(o)));PF.mycI=PF.mycs.length-1;savePF();cdSync();CDH=0;CDU=[];CDLAST=null;designer();};}
 let PICK=null;
 function coursePick(mode,next){
   PICK={mode,next};const firstTour=cid=>TOURS.find(T=>T.courses.includes(cid));
   openCard(mode,"Choose a course",`<div class="tees">${COURSES.map(c=>{const ok=courseUnlocked(c.id);
     return `<button class="teeb crs${c.id===COURSE.id?" on":""}" data-c="${c.id}" ${ok?"":"disabled style='opacity:.45'"}><span style="font-size:24px">${ok?c.icon:"🔒"}</span><b style="font-size:13px">${c.name}</b>${ok?"":`<span class="tm">${firstTour(c.id).name}</span>`}</button>`;}).join("")}</div>
    ${COURSES.some(c=>!courseUnlocked(c.id))?`<p style="font-size:12px;color:#8f98ae;margin:8px 0 0">Locked courses open as you move up the tours.</p>`:""}
-   ${mode==="Practice"?`<button class="mbtn" id="cpDes" style="margin-top:10px"><b>🛠️ Course designer</b><span>${PF.myc?"Edit your course, then play or share it":"Build your own 9 holes and share them"}</span></button>`:""}
+   ${mode==="Practice"?`<button class="mbtn" id="cpDes" style="margin-top:10px"><b>🛠️ Course designer</b><span>${(PF.mycs||[]).length?"Edit your courses, then play or share them":"Build your own course, up to 9 holes"}</span></button>`:""}
    <button class="mbtn" id="cpBack" style="margin-top:${mode==="Practice"?6:10}px"><b>Back</b></button>`,null,null);
   if($("cpDes"))$("cpDes").onclick=()=>{ac();designer();};
   document.querySelectorAll(".crs").forEach(b=>b.onclick=()=>{ac();if(!courseUnlocked(b.dataset.c))return;setCourse(b.dataset.c);parts=[];startHole(0);phase="intro";updateHUD();next();});
@@ -2601,7 +2626,7 @@ function sendChallenge(prev){
     const spec={v:1,c:COURSE.id,t:TEE,p:proOn()?1:0,g:GND,ps:RSEED,wx:WX.cond,wd:HOLES.map((h,i)=>RW[i]?[RW[i].mph,Math.round(RW[i].ang*57.3)]:[0,0]),sc:HOLES.map((h,i)=>scores[i]),nm};
     if(GHREC&&GHREC.every((h,i)=>scores[i]==null||h.length))spec.gh=GHREC.map(h=>h.map(r=>[...r.s,...r.l,...(r.e||r.l)].map(v=>Math.round(v*2)/2).concat(Math.round(r.a*2)/2)));
     if(prev)spec.vs={nm:prev.nm,sc:prev.sc};
-    if(COURSE.custom){spec.cd=COURSE.id==="mine"?PF.myc:PF.fcd;spec.c="friend";}
+    if(COURSE.custom){spec.cd=cdSpecFor(COURSE.id);spec.c="friend";}
     const url=baseURL()+"#ch="+b64e(spec);
     shareLink(`⛳ ${nm} shot ${tot} (${tp(tot-par)}) at ${COURSE.name} on the ${TEES[TEE].name.toLowerCase()} tees. Same course, same wind. Can you beat it?`,url);
   });
@@ -2638,7 +2663,7 @@ function passMenu(){
    `<div class="plab">🎯 Pro swing</div>`+chips("pP",[[0,"Off"],[1,"On"]],PR.pro||0)+
    `<div class="plab">Weather</div>`+chips("pC",[["sunny","☀️"],["overcast","☁️"],["rain","🌧️"],["snow","❄️"]],PR.cond)+
    `<div class="plab">Wind</div>`+chips("pW",[["calm","Calm"],["light","Light"],["breezy","Breezy"],["strong","Strong"],["random","Random"]],PR.wind)+
-   `<div class="plab">Holes</div>`+chips("pLen",[[3,"First 3"],[9,"All 9"]],PPS.len||9)+
+   `<div class="plab">Holes</div>`+chips("pLen",HOLES.length>3?[[3,"First 3"],[9,`All ${HOLES.length}`]]:[[9,`All ${HOLES.length}`]],HOLES.length>3?(PPS.len||9):9)+
    `<button class="mbtn" id="ppBack" style="margin-top:10px"><b>Back</b></button>`,
    "Tee off",()=>{PPS.names=PPS.names.map((n,i)=>(($("ppn"+i)||{}).value||n||"").trim());startPass();});
   const draw=()=>{$("ppNames").innerHTML=Array.from({length:PPS.n},(_,i)=>`<div class="row" style="padding:6px 10px"><span class="tdot" style="background:${PCOLS[i]};width:16px;height:16px"></span><input id="ppn${i}" maxlength="12" value="${esc(PPS.names[i]||"")}" placeholder="Player ${i+1}" style="flex:1;font-size:16px;padding:7px;border-radius:9px;border:1px solid #3b4563;background:#2a324b;color:#fff;-webkit-user-select:text;user-select:text"></div>`).join("");};
@@ -2651,7 +2676,7 @@ function passMenu(){
   $("ppBack").onclick=()=>{keep();pickBack();};
 }
 function startPass(){
-  PP={players:Array.from({length:PPS.n},(_,i)=>({name:PPS.names[i]||"Player "+(i+1),col:PCOLS[i],scores:[]})),cur:0,len:PPS.len||9};
+  PP={players:Array.from({length:PPS.n},(_,i)=>({name:PPS.names[i]||"Player "+(i+1),col:PCOLS[i],scores:[]})),cur:0,len:Math.min(PPS.len||9,HOLES.length)};
   WX={cond:PR.cond,wind:PR.wind};TEE=PR.tee;beginRound("pass",0);scores=PP.players[0].scores;updateHUD();
   toast(`${PP.players[0].name} to play first`);
 }
@@ -2703,7 +2728,8 @@ function miniMenu(){
 function startMini(type){RSEED=null;GND="normal";RBALL="std";
   MODE="mini";RW=[];scores=[];firstHole=0;TIER=null;FIELD=[];CH=null;PP=null;RS={fw:[0,0],gir:[0,0],putts:0,drives:[],prox:[]};TEE="yellow";
   const idx=HOLES.map((h,i)=>i),p3=idx.filter(i=>HOLES[i].par===3),p5=idx.filter(i=>HOLES[i].par===5);
-  const hi=type==="ctp"?p3[Math.floor(Math.random()*p3.length)]:type==="drive"?p5[Math.floor(Math.random()*p5.length)]:Math.floor(Math.random()*9);
+  const pick=a=>a.length?a[Math.floor(Math.random()*a.length)]:Math.floor(Math.random()*HOLES.length),p4=idx.filter(i=>HOLES[i].par===4);
+  const hi=type==="ctp"?pick(p3):type==="drive"?pick(p5.length?p5:p4):Math.floor(Math.random()*HOLES.length);
   WX={cond:"sunny",wind:type==="putt"?"calm":"random"};MG={type,hi,i:0,res:[],pos:[]};parts=[];
   startHole(hi);
   if(type==="putt"){const H=HOLE;for(const ft of[3,5,7,10,13,16,20,25,32,40]){let p=null;for(let k=0;k<60&&!p;k++){const a=Math.random()*6.283,x=H.pin.x+Math.cos(a)*ft/3,y=H.pin.y+Math.sin(a)*ft/3;if(surfaceAt(x,y)==="green")p={x,y,ft};}
