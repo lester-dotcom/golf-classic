@@ -46,7 +46,7 @@ button{font-family:inherit;cursor:pointer}
 #birds{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:4;background:rgba(31,38,56,.92);color:#fff;border:2px solid #3b4563;border-radius:30px;padding:10px 18px;font-size:16px;font-weight:700}
 #replay{position:fixed;left:12px;bottom:calc(214px + env(safe-area-inset-bottom));z-index:4;background:#f29a3a;color:#fff;border:3px solid #d97a1c;border-radius:26px;padding:7px 16px;display:none;flex-direction:column;align-items:center;line-height:1.15;box-shadow:0 3px 0 #b8611a}
 #replay b{font-size:17px}#replay span{font-size:12px;opacity:.95}
-#toast{max-width:92vw;overflow:hidden;text-overflow:ellipsis;position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;background:rgba(22,28,42,.88);border-radius:30px;padding:9px 20px;font:600 18px ui-monospace,Menlo,monospace;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast{z-index:30 !important;max-width:92vw;overflow:hidden;text-overflow:ellipsis;position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;background:rgba(22,28,42,.88);border-radius:30px;padding:9px 20px;font:600 18px ui-monospace,Menlo,monospace;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 #call{position:fixed;left:50%;transform:translate(-50%,-6px) scale(.85);z-index:4;padding:9px 20px;border-radius:24px;font-weight:900;font-size:20px;letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .25s,transform .25s cubic-bezier(.3,1.6,.5,1);pointer-events:none;box-shadow:0 4px 0 rgba(0,0,0,.25)}
 #achT{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translate(-50%,-140%);z-index:20;background:#2a2410;border:2px solid var(--gold);color:#fff;border-radius:16px;padding:8px 16px;display:flex;gap:10px;align-items:center;transition:transform .35s cubic-bezier(.3,1.5,.5,1);box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:92vw}
@@ -679,7 +679,7 @@ function setCourse(id,early){
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c,true);}
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=30;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=31;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -2476,10 +2476,10 @@ function designer(){cdMigrate();if(!PF.mycs.length){PF.mycs=[cdDefault()];PF.myc
    <div style="position:relative;margin:8px 0 4px"><canvas id="cdCv" style="position:static;inset:auto;width:100%;height:330px;border-radius:12px;display:block;touch-action:none"></canvas>
     <div style="position:absolute;left:8px;top:8px;background:rgba(20,24,36,.75);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700">Hole ${CDH+1} · Par ${hs.p} · ${hs.L}y</div>
     <button id="cdUndo" class="cdz" style="position:absolute;right:8px;top:8px;width:auto;padding:0 10px;font-size:14px" ${CDU.length?"":"disabled"}>↶ Undo</button>
-    <div style="position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px"><button class="cdz" id="cdZi">＋</button><button class="cdz" id="cdZo">－</button><button class="cdz" id="cdZr" style="font-size:14px">⤢</button></div></div>
-   <p style="font-size:11.5px;color:#8f98ae;margin:0 0 4px">Tap to stamp a hazard, or choose Draw and trace your own shape. Tap one to remove it. Pinch or use ＋ to zoom.</p>
-   ${ch("cdT",[["bunker","🏖️ Bunker"],["water","💧 Water"]],CDT)}<div style="height:4px"></div>${ch("cdM",[["stamp","⚪ Stamp"],["draw","✏️ Draw your own"]],CDM)}<div style="height:4px"></div>
-   ${CDM==="draw"?`<p style="font-size:11.5px;color:#c3c9da;margin:0">Drag a finger round the shape you want. Use two fingers to zoom and move.</p>`:ch("cdZ",[[0,"Small"],[1,"Medium"],[2,"Large"]],CDZ)}
+    <div style="position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px"><button class="cdz" id="cdZi">＋</button><button class="cdz" id="cdZo">－</button><button class="cdz" id="cdZr" style="font-size:12px;width:auto;padding:0 8px">Fit</button></div></div>
+   <p style="font-size:11.5px;color:#8f98ae;margin:0 0 4px">Pinch or use ＋ to zoom in. ✋ Move drags the view around, ⚪ Stamp taps hazards on, ✏️ Draw traces your own shape. Tap a hazard to remove it.</p>
+   ${ch("cdT",[["bunker","🏖️ Bunker"],["water","💧 Water"]],CDT)}<div style="height:4px"></div>${ch("cdM",[["move","✋ Move"],["stamp","⚪ Stamp"],["draw","✏️ Draw"]],CDM)}<div style="height:4px"></div>
+   ${CDM==="draw"?`<p style="font-size:11.5px;color:#c3c9da;margin:0">Drag a finger round the shape you want. Use two fingers to zoom and move.</p>`:CDM==="move"?`<p style="font-size:11.5px;color:#c3c9da;margin:0">Drag to move around, pinch to zoom. Switch to Stamp or Draw to add hazards. Your view stays where you leave it.</p>`:ch("cdZ",[[0,"Small"],[1,"Medium"],[2,"Large"]],CDZ)}
    <div class="plab">Hole name</div><input id="cdHn" maxlength="20" placeholder="${esc(cdDef(hs,CDH).name)}" value="${esc(hs.nm||"")}" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px 10px;border-radius:10px;border:2px solid #3b4563;background:#2a324b;color:#fff;-webkit-user-select:text;user-select:text">
    <div class="plab">Par</div>${ch("cdP",[[3,"Par 3"],[4,"Par 4"],[5,"Par 5"]],hs.p)}
    <div class="plab">Length: <b id="cdLv">${hs.L}y</b> from the yellow tees</div><input type="range" id="cdL" min="${CD_LEN[hs.p][0]}" max="${CD_LEN[hs.p][1]}" step="5" value="${hs.L}" style="width:100%">
@@ -2536,13 +2536,16 @@ function designer(){cdMigrate();if(!PF.mycs.length){PF.mycs=[cdDefault()];PF.myc
   cv.onpointermove=e=>{const p=PT.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
     if(PT.size===1){mv+=Math.abs(dx)+Math.abs(dy);
       if(CDS){const w=wAt(e),l=CDS[CDS.length-1];if(Math.hypot(w.x-l.x,w.y-l.y)*CDV.s/CDV.k>4){CDS.push(w);cdDraw();}}
-      else if(mv>8&&CDZM.z>1){CDZM.cx-=dx*CDV.k/CDV.s;CDZM.cy+=dy*CDV.k/CDV.s;cdDraw();}}
-    if(PT.size===2){const [a0,b0]=[...PT.values()],m0x=(a0.x+b0.x)/2,m0y=(a0.y+b0.y)/2;p.x=e.clientX;p.y=e.clientY;const [a,b]=[...PT.values()],nd=Math.hypot(a.x-b.x,a.y-b.y);
-      if(pd>0)CDZM.z=clamp(CDZM.z*nd/pd,1,6);pd=nd;if(CDZM.z>1){CDZM.cx-=((a.x+b.x)/2-m0x)*CDV.k/CDV.s;CDZM.cy+=((a.y+b.y)/2-m0y)*CDV.k/CDV.s;}cdDraw();return;}
+      else if(mv>10&&CDZM.z>1){CDZM.cx-=dx*CDV.k/CDV.s;CDZM.cy+=dy*CDV.k/CDV.s;cdDraw();}}
+    if(PT.size===2){const r=cv.getBoundingClientRect(),[a0,b0]=[...PT.values()],m0x=(a0.x+b0.x)/2-r.left,m0y=(a0.y+b0.y)/2-r.top,wm=cdW2(m0x*CDV.k,m0y*CDV.k);
+      p.x=e.clientX;p.y=e.clientY;const [a,b]=[...PT.values()],nd=Math.hypot(a.x-b.x,a.y-b.y),m1x=(a.x+b.x)/2-r.left,m1y=(a.y+b.y)/2-r.top;
+      if(pd>0)CDZM.z=clamp(CDZM.z*nd/pd,1,6);pd=nd;
+      if(CDZM.z>1.001){const s2=CDV.s0*CDZM.z;CDZM.cx=wm.x+(cv.width/2-m1x*CDV.k)/s2;CDZM.cy=wm.y-(cv.height/2-m1y*CDV.k)/s2;}cdDraw();return;}
     p.x=e.clientX;p.y=e.clientY;};
   cv.onpointercancel=e=>{PT.delete(e.pointerId);mv=99;CDS=null;cdDraw();};
   cv.onpointerup=e=>{const had=PT.has(e.pointerId);PT.delete(e.pointerId);if(!had||PT.size)return;
-    if(CDS&&mv>8){const st=CDS;CDS=null;cdFinish(st);return;}CDS=null;if(mv>8)return cdDraw();cdTap(e);};
+    if(CDS&&mv>10){const st=CDS;CDS=null;cdFinish(st);return;}CDS=null;if(mv>14)return cdDraw();
+    if(CDM==="move"){cdDraw();return toast("Switch to ⚪ Stamp or ✏️ Draw to add hazards");}cdTap(e);};
   const cdFinish=st=>{let P=st.slice();const d=cdDef(hs,CDH);
     // resample to evenly spaced points, at most 28
     let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);
@@ -2564,7 +2567,8 @@ function designer(){cdMigrate();if(!PF.mycs.length){PF.mycs=[cdDefault()];PF.myc
     let i=near(hs.bk,[5,7.5,10]);if(i>=0){hs.bk.splice(i,1);sfx("tap");return save(false);}
     i=near(hs.wt,[11,18,27]);if(i>=0){hs.wt.splice(i,1);sfx("tap");return save(false);}
     const d=cdDef(hs,CDH),rad=CDT==="water"?[11,18,27][CDZ]:[5,7.5,10][CDZ];
-    if(Math.hypot(w.x,w.y)<rad+16||Math.hypot(w.x-d.green.x,w.y-d.green.y)<d.green.r+rad*0.6+(CDT==="water"?4:0)){toast(CDT==="water"?"Too close to the tee or green":"Too close to the tee");return;}
+    if(Math.hypot(w.x,w.y)<rad+16){toast("Too close to the tee");return;}
+    if(Math.hypot(w.x-d.green.x,w.y-d.green.y)<d.green.r+rad*(CDT==="water"?0.6:0.25)){toast(CDT==="water"?"Too close to the green":"On the green. Tap just off the edge");return;}
     if(Math.hypot(w.x-d.teeB.x,w.y-d.teeB.y)<rad+8){toast("Too close to the tee");return;}
     if(CDT==="water"){if(hs.wt.length>=6)return toast("Max 6 ponds per hole");hs.wt.push([Math.round(w.x),Math.round(w.y),CDZ]);sfx("splash");}
     else{if(hs.bk.length>=12)return toast("Max 12 bunkers per hole");hs.bk.push([Math.round(w.x),Math.round(w.y),CDZ]);sfx("sand");}
@@ -2579,7 +2583,7 @@ function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=CDC(),hs=C.h[CDH],d=c
   let x0=Math.min(...pts.map(p=>p[0]))-d.ob*0.75,x1=Math.max(...pts.map(p=>p[0]))+d.ob*0.75,y0=d.teeB.y-12,y1=Math.max(...pts.map(p=>p[1]))+d.green.r+16;
   const s0=Math.min(W2/(x1-x0),H2/(y1-y0)),Z=CDZM;if(Z.h!==CDH){Z.h=CDH;Z.z=1;}const s=s0*Z.z;
   if(Z.z<=1.001){Z.cx=(x0+x1)/2;Z.cy=(y0+y1)/2;}Z.cx=clamp(Z.cx,x0,x1);Z.cy=clamp(Z.cy,y0,y1);
-  CDV={k:dpr,s,ox:W2/2-Z.cx*s,oy:H2/2+Z.cy*s};
+  CDV={k:dpr,s,s0,ox:W2/2-Z.cx*s,oy:H2/2+Z.cy*s};
   const X=x=>CDV.ox+x*s,Y=y=>CDV.oy-y*s;
   g.fillStyle=T.bg;g.fillRect(0,0,W2,H2);
   const ctr=sampleSpline([[d.teeB.x,d.teeB.y],...d.line],3);g.lineCap="round";g.lineJoin="round";
