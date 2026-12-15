@@ -46,7 +46,7 @@ button{font-family:inherit;cursor:pointer}
 #birds{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:4;background:rgba(31,38,56,.92);color:#fff;border:2px solid #3b4563;border-radius:30px;padding:10px 18px;font-size:16px;font-weight:700}
 #replay{position:fixed;left:12px;bottom:calc(214px + env(safe-area-inset-bottom));z-index:4;background:#f29a3a;color:#fff;border:3px solid #d97a1c;border-radius:26px;padding:7px 16px;display:none;flex-direction:column;align-items:center;line-height:1.15;box-shadow:0 3px 0 #b8611a}
 #replay b{font-size:17px}#replay span{font-size:12px;opacity:.95}
-#toast{z-index:30 !important;max-width:92vw;overflow:hidden;text-overflow:ellipsis;position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;background:rgba(22,28,42,.88);border-radius:30px;padding:9px 20px;font:600 18px ui-monospace,Menlo,monospace;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast{z-index:30 !important;max-width:92vw;overflow:hidden;text-overflow:ellipsis;position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;background:rgba(22,28,42,.88);border-radius:22px;padding:9px 18px;font:600 16px ui-monospace,Menlo,monospace;white-space:normal;text-align:center;width:max-content;line-height:1.3;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 #call{position:fixed;left:50%;transform:translate(-50%,-6px) scale(.85);z-index:4;padding:9px 20px;border-radius:24px;font-weight:900;font-size:20px;letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .25s,transform .25s cubic-bezier(.3,1.6,.5,1);pointer-events:none;box-shadow:0 4px 0 rgba(0,0,0,.25)}
 #achT{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translate(-50%,-140%);z-index:20;background:#2a2410;border:2px solid var(--gold);color:#fff;border-radius:16px;padding:8px 16px;display:flex;gap:10px;align-items:center;transition:transform .35s cubic-bezier(.3,1.5,.5,1);box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:92vw}
@@ -679,7 +679,7 @@ function setCourse(id,early){
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c,true);}
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=31;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=32;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -2455,7 +2455,7 @@ function cdCourse(id,spec,icon){let c=COURSES.find(x=>x.id===id);
   if(!c){c={id,custom:true,tiers:[]};COURSES.push(c);}
   c.name=spec.n||"My Course";c.icon=icon;c.theme=THEMES[spec.th]?spec.th:"parkland";c.defs=spec.h.map(cdDef);delete c.holes;
   if(COURSE&&COURSE.id===id)setCourse(id,true);}
-function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length>=1&&v.h.length<=9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6&&[h.bp||[],h.wp||[]].every(a=>Array.isArray(a)&&a.length<=8&&a.every(f=>Array.isArray(f)&&f.length>=6&&f.length<=64&&f.every(Number.isFinite))));}
+function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length>=1&&v.h.length<=9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6&&[h.bp||[],h.wp||[]].every(a=>Array.isArray(a)&&a.length<=8&&a.every(f=>Array.isArray(f)&&f.length>=6&&f.length<=100&&f.every(Number.isFinite))));}
 const CD_MAX=6,cdId=i=>i?"mine"+i:"mine",CDC=()=>PF.mycs[PF.mycI]||PF.mycs[0];
 function cdMigrate(){if(!Array.isArray(PF.mycs)){PF.mycs=cdValid(PF.myc)?[PF.myc]:[];delete PF.myc;}PF.mycs=PF.mycs.filter(cdValid).slice(0,CD_MAX);if(!(PF.mycI>=0&&PF.mycI<PF.mycs.length))PF.mycI=0;}
 function cdSync(){for(let i=COURSES.length-1;i>=0;i--)if(/^mine\d*$/.test(COURSES[i].id))COURSES.splice(i,1);
@@ -2547,14 +2547,13 @@ function designer(){cdMigrate();if(!PF.mycs.length){PF.mycs=[cdDefault()];PF.myc
     if(CDS&&mv>10){const st=CDS;CDS=null;cdFinish(st);return;}CDS=null;if(mv>14)return cdDraw();
     if(CDM==="move"){cdDraw();return toast("Switch to ⚪ Stamp or ✏️ Draw to add hazards");}cdTap(e);};
   const cdFinish=st=>{let P=st.slice();const d=cdDef(hs,CDH);
-    // resample to evenly spaced points, at most 28
+    // resample to evenly spaced points, at most 48
     let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);
-    const n=clamp(Math.round(L/4),8,28),out=[];let acc=0,j=1;out.push(P[0]);const step=L/n;
+    const n=clamp(Math.round(L/4),8,48),out=[];let acc=0,j=1;out.push(P[0]);const step=L/n;
     for(let k=1;k<n;k++){const tgt=k*step;while(j<P.length){const sl=Math.hypot(P[j].x-P[j-1].x,P[j].y-P[j-1].y);if(acc+sl>=tgt){const u=(tgt-acc)/(sl||1);out.push({x:P[j-1].x+(P[j].x-P[j-1].x)*u,y:P[j-1].y+(P[j].y-P[j-1].y)*u});break;}acc+=sl;j++;}}
     P=out;let A=0;for(let i=0,k=P.length-1;i<P.length;k=i++)A+=P[k].x*P[i].y-P[i].x*P[k].y;A=Math.abs(A)/2;
     const xs=P.map(p=>p.x),ys=P.map(p=>p.y),span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
     if(L<12||A<12){cdDraw();return toast("Draw a bigger loop");}
-    if(span>160){cdDraw();return toast("That's too big. Keep it under 160 yards");}
     const W=CDT==="water";
     if(polyIn(P,d.green.x,d.green.y)||polyIn(P,d.pin.x,d.pin.y)||P.some(p=>Math.hypot(p.x-d.green.x,p.y-d.green.y)<d.green.r*(W?1:0.85))){cdDraw();return toast("Keep it off the green");}
     for(const t of[d.tee,d.teeW,d.teeB,d.teeR])if(polyIn(P,t.x,t.y)||polyD(P,t.x,t.y)<(W?12:6)){cdDraw();return toast("Keep it away from the tees");}
