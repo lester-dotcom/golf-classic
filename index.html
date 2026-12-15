@@ -679,7 +679,7 @@ function setCourse(id,early){
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c,true);}
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=32;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=33;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -2554,9 +2554,12 @@ function designer(){cdMigrate();if(!PF.mycs.length){PF.mycs=[cdDefault()];PF.myc
     P=out;let A=0;for(let i=0,k=P.length-1;i<P.length;k=i++)A+=P[k].x*P[i].y-P[i].x*P[k].y;A=Math.abs(A)/2;
     const xs=P.map(p=>p.x),ys=P.map(p=>p.y),span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
     if(L<12||A<12){cdDraw();return toast("Draw a bigger loop");}
-    const W=CDT==="water";
-    if(polyIn(P,d.green.x,d.green.y)||polyIn(P,d.pin.x,d.pin.y)||P.some(p=>Math.hypot(p.x-d.green.x,p.y-d.green.y)<d.green.r*(W?1:0.85))){cdDraw();return toast("Keep it off the green");}
-    for(const t of[d.tee,d.teeW,d.teeB,d.teeR])if(polyIn(P,t.x,t.y)||polyD(P,t.x,t.y)<(W?12:6)){cdDraw();return toast("Keep it away from the tees");}
+    const W=CDT==="water",TS=[d.tee,d.teeW,d.teeB,d.teeR];
+    if(polyIn(P,d.green.x,d.green.y)||polyIn(P,d.pin.x,d.pin.y)){cdDraw();return toast("Keep it off the green");}
+    for(const t of TS)if(polyIn(P,t.x,t.y)){cdDraw();return toast("Draw round the tees, not over them");}
+    // points that stray onto the green or a tee get pushed back to the edge
+    const push=(cx,cy,R)=>{for(const p of P){const dd=Math.hypot(p.x-cx,p.y-cy);if(dd<R){const k=R/(dd||0.01);p.x=cx+(p.x-cx)*k;p.y=cy+(p.y-cy)*k;}}};
+    push(d.green.x,d.green.y,d.green.r*(W?1.05:0.9));for(const t of TS)push(t.x,t.y,W?12:6);
     const key=W?"wp":"bp";hs[key]=hs[key]||[];if(hs[key].length>=8){cdDraw();return toast("Max 8 drawn shapes of each kind per hole");}
     hs[key].push(P.flatMap(p=>[Math.round(p.x),Math.round(p.y)]));sfx(W?"splash":"sand");save(false);};
   const cdTap=e=>{const r=cv.getBoundingClientRect(),w=cdW2((e.clientX-r.left)*CDV.k,(e.clientY-r.top)*CDV.k);if(!w)return;
@@ -2591,7 +2594,7 @@ function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=CDC(),hs=C.h[CDH],d=c
   for(const f of d.fairway){const sp=sampleSpline(f,3);path(sp);g.strokeStyle=T.fwEdge;g.lineWidth=(d.fwHalf+1)*2*s;g.stroke();g.strokeStyle=T.fw;g.lineWidth=d.fwHalf*2*s;g.stroke();}
   // tree hint
   const r=rngF(d.seed);g.fillStyle=T.night?"#2a5a2e":"#2f6b3a";for(let k=0;k<d.treeCount*0.6;k++){const i=Math.floor(r()*ctr.length),p=ctr[i],q=ctr[Math.min(ctr.length-1,i+1)],p0=ctr[Math.max(0,i-1)];let dx=q.x-p0.x,dy=q.y-p0.y;const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
-    const side=r()<.5?-1:1,off=d.fwHalf+11+r()*(d.ob-d.fwHalf-11),rr=3.4+r()*3.4;g.globalAlpha=0.8;g.beginPath();g.arc(X(p.x-dy*off*side),Y(p.y+dx*off*side),rr*s,0,7);g.fill();}
+    const side=r()<.5?-1:1,off=d.fwHalf+11+r()*(d.ob-d.fwHalf-11),rr=3.4+r()*3.4,tx=p.x-dy*off*side,ty=p.y+dx*off*side;if([...d.water,...d.bunkers].some(e=>inEll(e,tx,ty,2)))continue;g.globalAlpha=0.8;g.beginPath();g.arc(X(tx),Y(ty),rr*s,0,7);g.fill();}
   g.globalAlpha=1;
   g.fillStyle=T.fringe;g.beginPath();g.arc(X(d.green.x),Y(d.green.y),(d.green.r+2.2)*s,0,7);g.fill();g.fillStyle=T.green;g.beginPath();g.arc(X(d.green.x),Y(d.green.y),d.green.r*s,0,7);g.fill();
   if(hs.s){g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=2*dpr;const gx=X(d.green.x),gy=Y(d.green.y),a=hs.s*d.green.r*0.45*s;g.beginPath();g.moveTo(gx-a,gy);g.lineTo(gx+a,gy);g.lineTo(gx+a-Math.sign(a)*5*dpr,gy-4*dpr);g.moveTo(gx+a,gy);g.lineTo(gx+a-Math.sign(a)*5*dpr,gy+4*dpr);g.stroke();}
