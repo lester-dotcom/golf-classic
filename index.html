@@ -679,7 +679,7 @@ function setCourse(id,early){
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c,true);}
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=34;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=35;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -2617,7 +2617,24 @@ function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=CDC(),hs=C.h[CDH],d=c
   if(CDS&&CDS.length>1){g.strokeStyle=CDT==="water"?"#bfe3f7":"#fff3c4";g.lineWidth=3*dpr;g.setLineDash([6*dpr,4*dpr]);g.beginPath();CDS.forEach((p,i)=>i?g.lineTo(X(p.x),Y(p.y)):g.moveTo(X(p.x),Y(p.y)));g.stroke();g.setLineDash([]);}
   for(const [t,c] of[[d.teeB,"#222"],[d.teeW,"#fff"],[d.tee,"#f5cf4a"],[d.teeR,"#e8523f"]]){g.fillStyle=c;g.beginPath();g.arc(X(t.x),Y(t.y),Math.max(2.5*dpr,1.4*s),0,7);g.fill();}
   const px=X(d.pin.x),py=Y(d.pin.y);g.strokeStyle="#fff";g.lineWidth=1.6*dpr;g.beginPath();g.moveTo(px,py);g.lineTo(px,py-16*dpr);g.stroke();g.fillStyle="#e8523f";g.beginPath();g.moveTo(px,py-16*dpr);g.lineTo(px+10*dpr,py-12.5*dpr);g.lineTo(px,py-9*dpr);g.fill();
-  g.fillStyle="rgba(255,255,255,.75)";g.font=`700 ${11*dpr}px system-ui`;g.textAlign="right";if(!d.corners)for(let yy=100;yy<hs.L;yy+=100){const sy=Y(yy);g.fillRect(W2-14*dpr,sy,10*dpr,1.5*dpr);g.fillText(yy+"",W2-17*dpr,sy+4*dpr);}
+  // yardage lines across the hole, measured from the yellow tee along the middle of the hole
+  {let i0=0,bd=1e9;ctr.forEach((p,i)=>{const q=Math.hypot(p.x-d.tee.x,p.y-d.tee.y);if(q<bd){bd=q;i0=i;}});
+   const step=s/dpr>1.5?25:50,half=d.ob+4;let acc=0,next=step;g.font=`800 ${11*dpr}px system-ui`;g.textBaseline="middle";
+   for(let i=i0+1;i<ctr.length;i++){const a=ctr[i-1],b=ctr[i],sl=Math.hypot(b.x-a.x,b.y-a.y);
+     while(acc+sl>=next){const u=(next-acc)/(sl||1),px=a.x+(b.x-a.x)*u,py=a.y+(b.y-a.y)*u,nx=-(b.y-a.y)/(sl||1),ny=(b.x-a.x)/(sl||1),big=next%100===0;
+       if(next<hs.L-8){const x1=X(px-nx*half),y1=Y(py-ny*half),x2=X(px+nx*half),y2=Y(py+ny*half);
+         g.strokeStyle=big?"rgba(255,255,255,.7)":"rgba(255,255,255,.38)";g.lineWidth=(big?1.6:1)*dpr;g.setLineDash(big?[]:[5*dpr,4*dpr]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([]);
+         // label where the line first comes into view
+         let t0=0,t1=1;const ddx=x2-x1,ddy=y2-y1,mg=2*dpr;for(const [pp,qq] of[[-ddx,x1-mg],[ddx,W2-mg-x1],[-ddy,y1-10*dpr],[ddy,H2-10*dpr-y1]]){if(pp===0){if(qq<0){t0=2;}continue;}const r=qq/pp;if(pp<0)t0=Math.max(t0,r);else t1=Math.min(t1,r);}
+         if(t0>t1){next+=step;continue;}const ta=x1<=x2?t0:t1,t=String(next),tw=g.measureText(t).width+8*dpr,bx=clamp(x1+ddx*ta-(x1<=x2?0:tw),2*dpr,W2-tw-2*dpr),by=clamp(y1+ddy*ta,9*dpr,H2-9*dpr);
+         g.fillStyle=big?"rgba(15,20,32,.82)":"rgba(15,20,32,.6)";g.beginPath();g.roundRect?g.roundRect(bx,by-8*dpr,tw,16*dpr,5*dpr):g.rect(bx,by-8*dpr,tw,16*dpr);g.fill();
+         g.fillStyle=big?"#fff":"rgba(255,255,255,.8)";g.textAlign="left";g.fillText(t,bx+4*dpr,by+0.5*dpr);}
+       next+=step;}
+     acc+=sl;}
+   g.textBaseline="alphabetic";}
+  // live readout while drawing: how far the finger is from the tee and the flag
+  if(CDS&&CDS.length){const p=CDS[CDS.length-1],ft=Math.round(Math.hypot(p.x-d.tee.x,p.y-d.tee.y)),fp=Math.round(Math.hypot(p.x-d.pin.x,p.y-d.pin.y)),t=`${ft}y from tee · ${fp}y to flag`;
+    g.font=`800 ${12*dpr}px system-ui`;const tw=g.measureText(t).width+14*dpr;const rx=clamp((W2-56*dpr)/2,tw/2+4*dpr,W2);g.fillStyle="rgba(15,20,32,.85)";g.fillRect(rx-tw/2,H2-30*dpr,tw,22*dpr);g.fillStyle="#f5cf4a";g.textAlign="center";g.textBaseline="middle";g.fillText(t,rx,H2-19*dpr);g.textBaseline="alphabetic";}
 }
 function cdLink(o){if(!cdValid(o)){toast("That course link didn't work");return;}
   const nm=String(o.by||"A friend").slice(0,14);o.n=String(o.n||"Friend's course").slice(0,22);o.th=THEMES[o.th]?o.th:"parkland";delete o.by;
