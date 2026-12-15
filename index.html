@@ -484,8 +484,8 @@ function offsetPoly(path,hw){
 function polyIn(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
 function polyD(P,x,y){let m=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],vx=b.x-a.x,vy=b.y-a.y,l=vx*vx+vy*vy||1,t=Math.max(0,Math.min(1,((x-a.x)*vx+(y-a.y)*vy)/l));m=Math.min(m,Math.hypot(x-a.x-vx*t,y-a.y-vy*t));}return m;}
 // freeform hazard: closed smooth blob through its points, grown or shrunk by m yards
-function blobPath(g,e,m,X,Y){const k=(e.R+(m||0))/e.R,P=e.poly.map(p=>({x:X(e.x+(p.x-e.x)*k),y:Y(e.y+(p.y-e.y)*k)})),n=P.length;
-  g.beginPath();const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});let s0=mid(P[n-1],P[0]);g.moveTo(s0.x,s0.y);
+function blobPath(g,e,m,X,Y,add){const k=(e.R+(m||0))/e.R,P=e.poly.map(p=>({x:X(e.x+(p.x-e.x)*k),y:Y(e.y+(p.y-e.y)*k)})),n=P.length;
+  if(!add)g.beginPath();const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});let s0=mid(P[n-1],P[0]);g.moveTo(s0.x,s0.y);
   for(let i=0;i<n;i++){const q=mid(P[i],P[(i+1)%n]);g.quadraticCurveTo(P[i].x,P[i].y,q.x,q.y);}g.closePath();}
 function inEll(e,x,y,m){
   if(e.poly){m=m||0;const ins=polyIn(e.poly,x,y);return ins?(m>=0||polyD(e.poly,x,y)>-m):(m>0&&polyD(e.poly,x,y)<m);}
@@ -679,7 +679,7 @@ function setCourse(id,early){
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c,true);}
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=33;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=34;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1502,8 +1502,13 @@ function drawCourse(){
     ctx.fillStyle=cur?TH.green:TH.fw;rrect(tx,ty,10*s,8*s,Math.max(2,s*0.8));ctx.fill();
     for(const dx of[-3.8,3.8]){const x=SX(t.x+dx),y=SY(t.y+1.6),r=clamp(s*0.55,2.5,9);ctx.fillStyle=T.dark;circ(x,y+1,r);ctx.fillStyle=T.col;circ(x,y,r);ctx.fillStyle="rgba(255,255,255,.6)";circ(x-r*.3,y-r*.3,r*.3);}}
   // water
-  for(const w of h.water){if(w.poly){ctx.save();ell(w,1.6);ctx.clip();}hzW(w);if(w.poly)ctx.restore();}
-  function hzW(w){ctx.fillStyle=LQ[0];ell(w,1.2);ctx.fill();ctx.fillStyle=LQ[1];ell(w);ctx.fill();ctx.fillStyle=LQ[2];ell(w,-Math.min(w.rx,w.ry)*0.35);ctx.fill();
+  for(const w of h.water)if(!w.poly)hzW(w);
+  const PW=h.water.filter(w=>w.poly);
+  if(PW.length){const path=()=>{ctx.beginPath();for(const w of PW)blobPath(ctx,w,0,SX,SY,true);};ctx.lineJoin="round";
+    path();ctx.fillStyle=LQ[0];ctx.strokeStyle=LQ[0];ctx.lineWidth=2.4*s;ctx.stroke();ctx.fill();ctx.fillStyle=LQ[1];ctx.fill();
+    ctx.save();ctx.clip();if(TH.liquid!=="lava"&&TH.liquid!=="crevasse"){ctx.save();ctx.translate(0,Math.min(2.2*s,10));path();ctx.fillStyle=LQ[2];ctx.fill();ctx.restore();}
+    for(const w of PW)hzW(w,true);ctx.restore();}
+  function hzW(w,merged){if(!merged){ctx.fillStyle=LQ[0];ell(w,1.2);ctx.fill();ctx.fillStyle=LQ[1];ell(w);ctx.fill();ctx.fillStyle=LQ[2];ell(w,-Math.min(w.rx,w.ry)*0.35);ctx.fill();}
     if(TH.liquid==="ice"){ctx.strokeStyle="rgba(110,150,185,.6)";ctx.lineWidth=Math.max(1,s*0.2);ctx.beginPath();for(let k=0;k<6;k++){const a=k*1.1+w.x,r0=0.15,r1=0.85;ctx.moveTo(SX(w.x+Math.cos(a)*w.rx*r0),SY(w.y+Math.sin(a)*w.ry*r0));ctx.lineTo(SX(w.x+Math.cos(a+0.25)*w.rx*0.5),SY(w.y+Math.sin(a+0.25)*w.ry*0.5));ctx.lineTo(SX(w.x+Math.cos(a)*w.rx*r1),SY(w.y+Math.sin(a)*w.ry*r1));}ctx.stroke();
       ctx.fillStyle="rgba(255,255,255,.7)";ctx.beginPath();ctx.ellipse(SX(w.x-w.rx*0.3),SY(w.y+w.ry*0.3),w.rx*s*0.25,w.ry*s*0.1,-0.5,0,7);ctx.fill();return;}
     if(TH.liquid==="lava"){for(let k=0;k<6;k++){const ph=(time*0.6+k*0.37+w.x*0.1)%1,a=k*2.1+w.y,x=SX(w.x+Math.cos(a)*w.rx*0.55),y=SY(w.y+Math.sin(a)*w.ry*0.55);ctx.fillStyle=`rgba(255,${200-80*ph|0},80,${(1-ph)*0.9})`;circ(x,y,Math.max(1.5,s*(0.4+ph*1.2)));}
@@ -1513,7 +1518,11 @@ function drawCourse(){
     for(let k=0;k<5;k++){const a=k*1.7+time*0.25,x=SX(w.x+Math.cos(a)*w.rx*0.5),y=SY(w.y+Math.sin(a*1.3)*w.ry*0.5),l=clamp(s*2,4,18);ctx.beginPath();ctx.moveTo(x-l,y);ctx.quadraticCurveTo(x-l/2,y-l*0.35,x,y);ctx.quadraticCurveTo(x+l/2,y-l*0.35,x+l,y);ctx.stroke();}}
   // bunkers
   const SP=sandp();
-  for(const b of h.bunkers){if(b.poly){ctx.save();ell(b,1.3);ctx.clip();}hzB(b);if(b.poly)ctx.restore();}
+  for(const b of h.bunkers)if(!b.poly)hzB(b);
+  const PB=h.bunkers.filter(b=>b.poly);
+  if(PB.length){const path=()=>{ctx.beginPath();for(const b of PB)blobPath(ctx,b,0,SX,SY,true);};ctx.lineJoin="round";
+    path();ctx.fillStyle=SP[0];ctx.strokeStyle=SP[0];ctx.lineWidth=2*s;ctx.stroke();ctx.fill();ctx.fillStyle=SP[1];ctx.fill();
+    ctx.save();ctx.clip();ctx.translate(-Math.min(0.9*s,6),-Math.min(1.1*s,7));path();ctx.fillStyle=SP[2];ctx.fill();ctx.restore();}
   function hzB(b){if(b.pot){ctx.fillStyle=SP[4];ell(b,1.4);ctx.fill();ctx.fillStyle=SP[5];ell(b,0.7);ctx.fill();ctx.fillStyle=SP[6];ell(b,-0.3);ctx.fill();ctx.fillStyle=SP[7];ctx.beginPath();ctx.ellipse(SX(b.x),SY(b.y)-b.ry*s*0.35,b.rx*s*0.85,b.ry*s*0.45,-b.rot,Math.PI,2*Math.PI);ctx.fill();return;}
     ctx.fillStyle=SP[0];ell(b,1);ctx.fill();ctx.fillStyle=SP[1];ell(b);ctx.fill();ctx.fillStyle=SP[2];ctx.beginPath();ctx.ellipse(SX(b.x)-b.rx*s*0.15,SY(b.y)-b.ry*s*0.2,b.rx*s*0.8,b.ry*s*0.6,-b.rot,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=SP[3];ctx.beginPath();ctx.ellipse(SX(b.x)+b.rx*s*0.2,SY(b.y)+b.ry*s*0.25,b.rx*s*0.45,b.ry*s*0.3,-b.rot,0,Math.PI*2);ctx.fill();}
@@ -2433,7 +2442,8 @@ function cdSegs(hs){const dl=hs.dl||0;if(!dl||hs.p===3)return null;const sd=Math
   const c=(hs.p===5?0.5:0.55)+dc,a=A===2?0.95:0.65;return[[c,0],[1-c,sd*a]];}
 function cdP(hs,t){const sg=cdSegs(hs);if(!sg)return[cdX(hs,t),t*hs.L];let x=0,y=0,r=t;
   for(const [f,h] of sg){const u=Math.min(r,f);x+=Math.sin(h)*u*hs.L;y+=Math.cos(h)*u*hs.L;r-=u;if(r<=1e-9)break;}return[x,y];}
-function cdBlob(f){const poly=[];for(let i=0;i+1<f.length;i+=2)poly.push({x:f[i],y:f[i+1]});
+function cdBlob(f){let poly=[];for(let i=0;i+1<f.length;i+=2)poly.push({x:f[i],y:f[i+1]});
+  {let A=0;for(let i=0,j=poly.length-1;i<poly.length;j=i++)A+=poly[j].x*poly[i].y-poly[i].x*poly[j].y;if(A<0)poly=poly.reverse();}
   let a=0,cx=0,cy=0;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const p=poly[j],q=poly[i],c=p.x*q.y-q.x*p.y;a+=c;cx+=(p.x+q.x)*c;cy+=(p.y+q.y)*c;}
   if(Math.abs(a)<1e-6){cx=poly.reduce((t,p)=>t+p.x,0)/poly.length;cy=poly.reduce((t,p)=>t+p.y,0)/poly.length;}else{cx/=3*a;cy/=3*a;}
   const xs=poly.map(p=>p.x),ys=poly.map(p=>p.y),R=Math.max(2,poly.reduce((t,p)=>t+Math.hypot(p.x-cx,p.y-cy),0)/poly.length);
@@ -2455,7 +2465,7 @@ function cdCourse(id,spec,icon){let c=COURSES.find(x=>x.id===id);
   if(!c){c={id,custom:true,tiers:[]};COURSES.push(c);}
   c.name=spec.n||"My Course";c.icon=icon;c.theme=THEMES[spec.th]?spec.th:"parkland";c.defs=spec.h.map(cdDef);delete c.holes;
   if(COURSE&&COURSE.id===id)setCourse(id,true);}
-function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length>=1&&v.h.length<=9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6&&[h.bp||[],h.wp||[]].every(a=>Array.isArray(a)&&a.length<=8&&a.every(f=>Array.isArray(f)&&f.length>=6&&f.length<=100&&f.every(Number.isFinite))));}
+function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length>=1&&v.h.length<=9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6&&[h.bp||[],h.wp||[]].every(a=>Array.isArray(a)&&a.length<=16&&a.every(f=>Array.isArray(f)&&f.length>=6&&f.length<=100&&f.every(Number.isFinite))));}
 const CD_MAX=6,cdId=i=>i?"mine"+i:"mine",CDC=()=>PF.mycs[PF.mycI]||PF.mycs[0];
 function cdMigrate(){if(!Array.isArray(PF.mycs)){PF.mycs=cdValid(PF.myc)?[PF.myc]:[];delete PF.myc;}PF.mycs=PF.mycs.filter(cdValid).slice(0,CD_MAX);if(!(PF.mycI>=0&&PF.mycI<PF.mycs.length))PF.mycI=0;}
 function cdSync(){for(let i=COURSES.length-1;i>=0;i--)if(/^mine\d*$/.test(COURSES[i].id))COURSES.splice(i,1);
@@ -2560,11 +2570,14 @@ function designer(){cdMigrate();if(!PF.mycs.length){PF.mycs=[cdDefault()];PF.myc
     // points that stray onto the green or a tee get pushed back to the edge
     const push=(cx,cy,R)=>{for(const p of P){const dd=Math.hypot(p.x-cx,p.y-cy);if(dd<R){const k=R/(dd||0.01);p.x=cx+(p.x-cx)*k;p.y=cy+(p.y-cy)*k;}}};
     push(d.green.x,d.green.y,d.green.r*(W?1.05:0.9));for(const t of TS)push(t.x,t.y,W?12:6);
-    const key=W?"wp":"bp";hs[key]=hs[key]||[];if(hs[key].length>=8){cdDraw();return toast("Max 8 drawn shapes of each kind per hole");}
+    const key=W?"wp":"bp";hs[key]=hs[key]||[];if(hs[key].length>=16){cdDraw();return toast("That's the most drawn shapes for one hole");}
     hs[key].push(P.flatMap(p=>[Math.round(p.x),Math.round(p.y)]));sfx(W?"splash":"sand");save(false);};
   const cdTap=e=>{const r=cv.getBoundingClientRect(),w=cdW2((e.clientX-r.left)*CDV.k,(e.clientY-r.top)*CDV.k);if(!w)return;
     const near=(arr,rad)=>arr.findIndex(([x,y,z])=>Math.hypot(x-w.x,y-w.y)<rad[z]+3);
-    for(const k of["bp","wp"]){const a=hs[k]||[],i=a.findIndex(f=>polyIn(cdBlob(f).poly,w.x,w.y));if(i>=0){a.splice(i,1);sfx("tap");return save(false);}}
+    for(const k of["bp","wp"]){const a=hs[k]||[],B=a.map(cdBlob),i=B.findIndex(b=>polyIn(b.poly,w.x,w.y));if(i<0)continue;
+      const ov=(p,q)=>p.poly.some(v=>polyIn(q.poly,v.x,v.y))||q.poly.some(v=>polyIn(p.poly,v.x,v.y)),grp=new Set([i]);let grow=true;
+      while(grow){grow=false;B.forEach((b,j)=>{if(!grp.has(j)&&[...grp].some(g=>ov(B[g],b))){grp.add(j);grow=true;}});}
+      hs[k]=a.filter((_,j)=>!grp.has(j));sfx("tap");return save(false);}
     if(CDM==="draw")return;
     let i=near(hs.bk,[5,7.5,10]);if(i>=0){hs.bk.splice(i,1);sfx("tap");return save(false);}
     i=near(hs.wt,[11,18,27]);if(i>=0){hs.wt.splice(i,1);sfx("tap");return save(false);}
@@ -2599,8 +2612,8 @@ function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=CDC(),hs=C.h[CDH],d=c
   g.fillStyle=T.fringe;g.beginPath();g.arc(X(d.green.x),Y(d.green.y),(d.green.r+2.2)*s,0,7);g.fill();g.fillStyle=T.green;g.beginPath();g.arc(X(d.green.x),Y(d.green.y),d.green.r*s,0,7);g.fill();
   if(hs.s){g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=2*dpr;const gx=X(d.green.x),gy=Y(d.green.y),a=hs.s*d.green.r*0.45*s;g.beginPath();g.moveTo(gx-a,gy);g.lineTo(gx+a,gy);g.lineTo(gx+a-Math.sign(a)*5*dpr,gy-4*dpr);g.moveTo(gx+a,gy);g.lineTo(gx+a-Math.sign(a)*5*dpr,gy+4*dpr);g.stroke();}
   const hp=e=>{if(e.poly)blobPath(g,e,0,X,Y);else{g.beginPath();g.ellipse(X(e.x),Y(e.y),e.rx*s,e.ry*s,e.rot,0,7);}};
-  for(const w of d.water){g.fillStyle="#3a86c8";hp(w);g.fill();g.strokeStyle="#bfe3f7";g.lineWidth=1.5*dpr;g.stroke();}
-  for(const b of d.bunkers){g.fillStyle="#efdca2";hp(b);g.fill();g.strokeStyle="#c9b37a";g.lineWidth=1.2*dpr;g.stroke();}
+  for(const [arr,fc,sc,lw] of[[d.water,"#3a86c8","#bfe3f7",3],[d.bunkers,"#efdca2","#c9b37a",2.4]]){
+    g.strokeStyle=sc;g.lineWidth=lw*dpr;g.lineJoin="round";for(const e of arr){hp(e);g.stroke();}g.fillStyle=fc;for(const e of arr){hp(e);g.fill();}}
   if(CDS&&CDS.length>1){g.strokeStyle=CDT==="water"?"#bfe3f7":"#fff3c4";g.lineWidth=3*dpr;g.setLineDash([6*dpr,4*dpr]);g.beginPath();CDS.forEach((p,i)=>i?g.lineTo(X(p.x),Y(p.y)):g.moveTo(X(p.x),Y(p.y)));g.stroke();g.setLineDash([]);}
   for(const [t,c] of[[d.teeB,"#222"],[d.teeW,"#fff"],[d.tee,"#f5cf4a"],[d.teeR,"#e8523f"]]){g.fillStyle=c;g.beginPath();g.arc(X(t.x),Y(t.y),Math.max(2.5*dpr,1.4*s),0,7);g.fill();}
   const px=X(d.pin.x),py=Y(d.pin.y);g.strokeStyle="#fff";g.lineWidth=1.6*dpr;g.beginPath();g.moveTo(px,py);g.lineTo(px,py-16*dpr);g.stroke();g.fillStyle="#e8523f";g.beginPath();g.moveTo(px,py-16*dpr);g.lineTo(px+10*dpr,py-12.5*dpr);g.lineTo(px,py-9*dpr);g.fill();
