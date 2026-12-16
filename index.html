@@ -739,6 +739,11 @@ function setCourse(id,early){
 // round the corner is the attacking line. The corner tree stands come from the dogleg corners.
 // RLEN: "front" (holes 1-9), "back" (holes 10-18) or "18".
 let RLEN="front";
+// Majors (Dec 2026): a Pro Tour event played over 4 rounds of 18 with a cut after round 2. The same field plays every
+// round (each player keeps their own ability), totals carry over, and the purse is 3x. Saved between rounds.
+let MJ=null;const MJK="golf-classic-major";
+function saveMJ(){try{MJ?localStorage.setItem(MJK,JSON.stringify(MJ)):localStorage.removeItem(MJK);}catch(e){}}
+function loadMJ(){try{return JSON.parse(localStorage.getItem(MJK)||"null");}catch(e){return null;}}
 function mirrorDef(d0){const d=JSON.parse(JSON.stringify(d0)),P2=a=>[-a[0],a[1]],MX=o=>{if(o&&typeof o.x==="number")o.x=-o.x;return o;};
   for(const k of["tee","teeR","teeW","teeB","pin","slope"])if(d[k])MX(d[k]);
   if(d.green){MX(d.green);if(typeof d.green.ph==="number")d.green.ph=Math.PI-d.green.ph;}
@@ -758,7 +763,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=50;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=51;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1014,7 +1019,7 @@ function addXP(n){n=Math.round(n);PF.xp+=n;let ups=0;while(PF.xp>=xpNeed(PF.leve
 const ACH=[
  ["birdie","Birdie!","Make your first birdie",25,10],["eagle","Eagle Eye","Make an eagle or better",75,25],["hio","Ace!","Make a hole in one",250,60],
  ["chipin","Chip In","Hole out from off the green",40,15],["lag","Long Range","Hole a putt from 30 ft or more",40,15],["bomb","Monster Drive","Hit a drive of 265y or more",40,15],
- ["zip","Zip It","Spin the ball back on the green",25,10],["bender","Bend It","Land a big draw or big fade on the green",40,15],["sandy","Sandy","Get down in 2 from a bunker",30,10],["fish","Fish Food","Find the water 10 times",5,5],
+ ["zip","Zip It","Spin the ball back on the green",25,10],["major","Major Champion","Win a 4-round Major on the Pro Tour",5000,300],["bender","Bend It","Land a big draw or big fade on the green",40,15],["sandy","Sandy","Get down in 2 from a bunker",30,10],["fish","Fish Food","Find the water 10 times",5,5],
  ["fairways","Fairway Finder","Hit every fairway in a full round",50,20],["nothree","Steady Hands","Full round without a three-putt",50,20],["underpar","Red Numbers","Finish a full round under par",75,30],
  ["whiteunder","Pro Material","Full round under par from the white tees",200,60],["win1","Club Champion","Win a Monthly Medal",50,20],["win2","Open Winner","Win an Open",120,40],
  ["win3","Champion of Champions","Win a Championship",400,100],["tourist","Globetrotter","Finish a full round on every course",150,50],["lvl5","Rising Star","Reach level 5",50,0],
@@ -1535,16 +1540,32 @@ function holeCard(){
     const avgD=RS.drives.length?Math.round(RS.drives.reduce((a,b)=>a+b,0)/RS.drives.length)+"y":"-",prox=RS.prox.length?ftxt(RS.prox.reduce((a,b)=>a+b,0)/RS.prox.length):"-";
     const rs=`<div class="tiles">${tile("Fairways",`${RS.fw[0]}/${RS.fw[1]}`)}${tile("Greens in reg",`${RS.gir[0]}/${RS.gir[1]}`)}${tile("Putts",RS.putts)}${tile("Avg drive",avgD)}${tile("Avg proximity",prox,"on greens in reg")}${tile("Best round",ST.bestByTee[CK()]?ST.bestByTee[CK()].score:"-",TEES[TEE].name+" tees · "+(recMode()==="tour"?"tournament":"practice"))}</div>`;
     if(t.d<0)setTimeout(()=>{crowd.cheer();burst(150,true);},300);
+    if(MODE==="tour"&&MJ&&CAREV==null&&MJ.rd<4){
+      const done=HOLES.map((h,i)=>scores[i]!=null);FIELD.forEach(f=>MJ.tot[f.name]=(MJ.tot[f.name]||0)+f.holes.reduce((a,d,i)=>a+(done[i]?d:0),0));MJ.tot.You=(MJ.tot.You||0)+t.d;
+      MJ.rounds=MJ.rounds||[];MJ.rounds.push(t.ts);const rd=MJ.rd;
+      const tot=[...MJ.alive.map(n=>({name:n,tp:MJ.tot[n]})),{name:"You",tp:MJ.tot.You,me:true}].sort((a,b)=>a.tp-b.tp||(a.me?-1:b.me?1:0));
+      tot.forEach(r=>{const first=tot.findIndex(x=>x.tp===r.tp),n=tot.filter(x=>x.tp===r.tp).length;r.pos=first+1;r.tie=n>1;r.n=n;});
+      let cutTxt="";
+      if(rd===2){const line=tot[Math.min(9,tot.length-1)].tp;MJ.cut=line;MJ.alive=MJ.alive.filter(n=>MJ.tot[n]<=line);cutTxt=`<div class="plab">✂️ The cut fell at ${tp(line)}</div>`;
+        if(MJ.tot.You>line){const xp=Math.round(30*TEES[TEE].mult);addXP(xp);RXP+=xp;PF.money+=500;savePF();clearSave();const r2=MJ.rounds;MJ=null;saveMJ();
+          openCard("Missed the cut",`${TIER.name} · ${r2.join(" + ")} · ${tp(tot.find(r=>r.me).tp)}`,cutTxt+`<p style="font-size:13px;color:#c3c9da">You needed ${tp(line)} or better after 36 holes. You still collect £500 and XP for playing.</p>`+cardBtnHtml()+boardHtml(tot,10)+rs,"Menu",mainMenu);wireCard();return;}}
+      MJ.rd++;saveMJ();clearSave();
+      const me2=tot.find(r=>r.me);
+      openCard(rd===2?"Made the cut! ✂️":`Round ${rd} complete`,`${TIER.name} · ${MJ.rounds.join(" + ")} · ${tp(me2.tp)} · ${posTxt(me2)}`,
+        cutTxt+clipBtnHtml()+cardBtnHtml()+`<div class="plab">Leaderboard after ${rd*18} holes</div>`+boardHtml(tot,10)+rs,
+        `⛳ Tee off round ${MJ.rd}`,()=>{MJ.go=true;setCourse(MJ.course);beginRound("tour",0,TIERS[3]);});
+      if(rd===2)setTimeout(()=>{crowd.cheer();burst(120,false);},300);wireClip();wireCard();return;}
     if(MODE==="tour"){
-      const rows=board(),me=rows.find(r=>r.me),prize=prizeFor(rows),bx=Math.round((rows.length+1-me.pos)*3*TEES[TEE].mult);
+      const wasMajor=!!(MJ&&CAREV==null),rows=board(),me=rows.find(r=>r.me),prize=prizeFor(rows),bx=Math.round((rows.length+1-me.pos)*3*TEES[TEE].mult);
       const ups2=addXP(bx);RUPS+=ups2;RXP+=bx;PF.money+=prize;const T0=tourOf(TIER),wasOpen=TOURS.map(tourUnlocked);PF.tb=PF.tb||{};const pk=COURSE.id+":"+T0.id,prev=PF.tb[pk];if(!prev||me.pos<prev)PF.tb[pk]=me.pos;const prevT=PF.best[TIER.id];if(!prevT||me.pos<prevT)PF.best[TIER.id]=me.pos;savePF();
       const opened=TOURS.filter((T,i)=>!wasOpen[i]&&tourUnlocked(T)),nT=TOURS[TOURS.indexOf(T0)+1];
       const newly=opened.length?opened.map(T=>`<div class="newbest">🔓 ${T.name} unlocked!</div><p style="font-size:13px;color:#c3c9da;margin:-6px 0 10px">${T.blurb}${T.courses.filter(c=>!TOURS.slice(0,TOURS.indexOf(T)).some(o=>o.courses.includes(c))).length?" · new courses: "+T.courses.filter(c=>!TOURS.slice(0,TOURS.indexOf(T)).some(o=>o.courses.includes(c))).map(c=>COURSES.find(x=>x.id===c).name).join(", "):""}</p>`).join("")
         :(nT&&!tourUnlocked(nT)&&me.pos===1?`<div class="newbest" style="font-size:16px">${tourWins(T0.id)} of ${nT.need.wins} ${T0.name} wins towards the ${nT.name}</div>`:"");
       if(opened.length)setTimeout(()=>{fanfare();burst(140,true);},1200);
-      if(me.pos===1){setTimeout(()=>{crowd.huge();burst(220,true);},400);ach(["win1","win2","win3","win3"][TIERS.indexOf(TIER)]);}
+      if(me.pos===1){setTimeout(()=>{crowd.huge();burst(220,true);},400);ach(["win1","win2","win3","win3"][TIERS.indexOf(TIER)]);if(wasMajor)ach("major");}
+      const mjRounds=wasMajor?[...(MJ.rounds||[]),t.ts]:null;if(wasMajor){MJ=null;saveMJ();}
       const carH=CAREV!=null?careerAfter(rows):"";
-      openCard(me.pos===1?"🏆 CHAMPION!":`Finished ${posTxt(me)}`,`${TIER.name} · ${t.ts} shots (${tp(t.d)})`,
+      openCard(me.pos===1?(wasMajor?"🏆 MAJOR CHAMPION!":"🏆 CHAMPION!"):`Finished ${posTxt(me)}`,wasMajor?`${TIER.name} · ${mjRounds.join(" + ")} = ${mjRounds.reduce((a,b)=>a+b,0)} (${tp(me.tp)})`:`${TIER.name} · ${t.ts} shots (${tp(t.d)})`,
         clipBtnHtml()+cardBtnHtml()+`<button class="mbtn gold" id="mkCh2"><b>📨 Challenge a friend</b><span>Same course, tees, weather and wind</span></button><div style="height:8px"></div><div class="tiles">${tile("Prize",money(prize))}${tile("XP earned","+"+RXP)}${tile("Level",PF.level,RUPS?`+${RUPS} this round`:"")}</div>`+carH+newly+best+boardHtml(rows,10)+rs+t.html,carH?"Season table":"Back to menu",carH?()=>careerMenu():mainMenu);
       setTimeout(()=>{const b=$("mkCh2");if(b)b.onclick=()=>sendChallenge(null);},0);wireClip();wireCard();
       return;
@@ -2555,14 +2576,14 @@ const canSave=()=>MODE==="tour"||MODE==="prac"||MODE==="pass"||MODE==="challenge
 function loadSave(){try{const v=JSON.parse(localStorage.getItem(SAVEK)||"null");return v&&COURSES.some(c=>c.id===v.course)?v:null;}catch(e){return null;}}
 function clearSave(){saveSig="";try{localStorage.removeItem(SAVEK);}catch(e){}}
 function saveRound(kind,nx){if(!canSave())return;
-  const o={kind,rl:RLEN,rball:RBALL,carev:CAREV,wkid:WKS?WKS.id:null,gh:GHREC,gnd:GND,rseed:RSEED,mode:MODE,course:COURSE.id,tier:TIER?TIERS.indexOf(TIER):-1,tee:TEE,wx:WX,rw:RW,scores,firstHole,field:FIELD,rs:RS,rxp:RXP,rups:RUPS,reps:REPS===Infinity?-1:REPS,pp:PP,ch:CH,hi:HI,strokes,ball:{x:ball.x,y:ball.y},lie,hs:HS,at:Date.now()};
+  const o={kind,mj:MJ?1:0,rl:RLEN,rball:RBALL,carev:CAREV,wkid:WKS?WKS.id:null,gh:GHREC,gnd:GND,rseed:RSEED,mode:MODE,course:COURSE.id,tier:TIER?TIERS.indexOf(TIER):-1,tee:TEE,wx:WX,rw:RW,scores,firstHole,field:FIELD,rs:RS,rxp:RXP,rups:RUPS,reps:REPS===Infinity?-1:REPS,pp:PP,ch:CH,hi:HI,strokes,ball:{x:ball.x,y:ball.y},lie,hs:HS,at:Date.now()};
   if(nx)Object.assign(o,nx);try{localStorage.setItem(SAVEK,JSON.stringify(o));}catch(e){}}
 function saveSummary(v){const c=COURSES.find(x=>x.id===v.course),sc=v.pp?v.pp.players[0].scores:v.scores;let tp=0,n=0;
   (sc||[]).forEach((x,i)=>{if(x!=null){tp+=x-c.defs[i].par;n++;}});
   const m=v.mode==="tour"?c.tiers[v.tier][0]:v.mode==="pass"?`Pass & play · ${v.pp.players.length} players`:v.mode==="challenge"?"Challenge":"Practice";
   return `${c.icon} ${m} · hole ${Math.min(9,v.hi+1)}${n&&!v.pp?` · ${tp===0?"E":(tp>0?"+":"")+tp} thru ${n}`:""}`;}
 function resumeRound(v){
-  if(v.mode==="weekly")WKS=weeklySpec(v.wkid);CAREV=v.carev??null;RBALL=v.rball||"std";setCourse(v.course);RLEN=v.rl===true?"18":(v.rl||"front");HOLES=holesFor(RLEN);GHREC=v.gh||null;GA=null;GND=v.gnd||"normal";RSEED=v.rseed??null;MODE=v.mode;TIER=v.tier>=0?TIERS[v.tier]:null;TEE=v.tee;WX=v.wx;RW=v.rw||[];firstHole=v.firstHole||0;FIELD=v.field||[];RS=v.rs;RXP=v.rxp||0;RUPS=v.rups||0;
+  if(v.mode==="weekly")WKS=weeklySpec(v.wkid);CAREV=v.carev??null;RBALL=v.rball||"std";setCourse(v.course);MJ=v.mj?loadMJ():null;RLEN=v.rl===true?"18":(v.rl||"front");HOLES=holesFor(RLEN);GHREC=v.gh||null;GA=null;GND=v.gnd||"normal";RSEED=v.rseed??null;MODE=v.mode;TIER=v.tier>=0?TIERS[v.tier]:null;TEE=v.tee;WX=v.wx;RW=v.rw||[];firstHole=v.firstHole||0;FIELD=v.field||[];RS=v.rs;RXP=v.rxp||0;RUPS=v.rups||0;
   REPS=v.reps<0?Infinity:v.reps||0;PP=v.pp||null;CH=v.ch||null;MG=null;scores=PP?PP.players[PP.cur].scores:(v.scores||[]);parts=[];
   startHole(v.hi);
   if(v.kind==="mid"){ball.x=v.ball.x;ball.y=v.ball.y;lie=v.lie;strokes=v.strokes;HS=v.hs;phase="aim";}
@@ -2597,6 +2618,7 @@ function gauss(){return Math.sqrt(-2*Math.log(Math.random()+1e-9))*Math.cos(2*Ma
 const rollGround=()=>{const r=Math.random();return r<0.3?"firm":r<0.7?"normal":"soft";};
 function beginRound(mode,from,tier){
   if(mode!=="tour")CAREV=null;
+  if(MJ&&!MJ.go)MJ=null;if(MJ)MJ.go=false;
   RLEN=mode==="tour"&&tier?(tier.id==="pro"?"18":tier.id==="club"?"front":"back"):mode==="prac"?(PR.len||"front"):mode==="challenge"&&CH&&CH.rl?CH.rl:"front";
   HOLES=holesFor(RLEN);if(HOLES===COURSE.holes)RLEN="front";if((from||0)>=HOLES.length)from=0;
   if(RLEN!=="front")setTimeout(()=>toast(RLEN==="18"?"🏆 A full 18 holes: the back nine has big doglegs":"↩️ The back nine: big doglegs, bend it round the corners"),2600);
@@ -2610,10 +2632,12 @@ function beginRound(mode,from,tier){
   MODE=mode;scores=[];firstHole=from||0;REPS=mode==="prac"?(PR.rep<0?Infinity:PR.rep):0;if(mode!=="challenge"&&mode!=="weekly")RW=[];RS={fw:[0,0],gir:[0,0],putts:0,drives:[],prox:[]};RXP=0;RUPS=0;TIER=tier||null;FIELD=[];
   if(mode==="tour"){
     let r=Math.random(),ci=0;const wp=TH.wx;while(ci<3&&r>wp[ci]){r-=wp[ci];ci++;}WX={cond:["sunny","overcast","rain","snow"][ci],wind:"random"};TEE=tier.tee;
-    const wxAdd=WX.cond==="rain"?1:WX.cond==="snow"?2:0,names=NAMES.slice().sort(()=>Math.random()-.5);
-    if(CAREV!=null&&PF.car){for(const f of PF.car.field){const m=(tier.lo+clamp(f.base+(Math.random()-.5)*0.5,0,1)*(tier.hi-tier.lo)+wxAdd)/9;FIELD.push({name:f.name,holes:HOLES.map(()=>clamp(Math.round(m+gauss()*0.85),-2,3))});}}
-    else for(let i=0;i<tier.field;i++){const m=(tier.lo+Math.random()*(tier.hi-tier.lo)+wxAdd)/9;
-      FIELD.push({name:names[i],holes:HOLES.map(()=>clamp(Math.round(m+gauss()*0.85),-2,3))});}
+    const wxAdd=WX.cond==="rain"?1:WX.cond==="snow"?2:0,FD=HOLES.length>9?30:9,FN=HOLES.length>9?0.6:0.85,names=NAMES.slice().sort(()=>Math.random()-.5);
+    if(CAREV!=null&&PF.car){for(const f of PF.car.field){const m=(tier.lo+clamp(f.base+(Math.random()-.5)*0.5,0,1)*(tier.hi-tier.lo)+wxAdd)/FD;FIELD.push({name:f.name,holes:HOLES.map(()=>clamp(Math.round(m+gauss()*FN),-2,3))});}}
+    else for(let i=0;i<tier.field;i++){const m=(tier.lo+Math.random()*(tier.hi-tier.lo)+wxAdd)/FD;
+      FIELD.push({name:names[i],holes:HOLES.map(()=>clamp(Math.round(m+gauss()*FN),-2,3)),m});}
+    if(MJ&&CAREV==null){if(MJ.rd===1&&!MJ.sk){MJ.sk={};FIELD.forEach(f=>MJ.sk[f.name]=f.m-wxAdd/FD);MJ.alive=FIELD.map(f=>f.name);MJ.tot={You:0};FIELD.forEach(f=>MJ.tot[f.name]=0);saveMJ();}
+      else FIELD=MJ.alive.map(n=>{const m=MJ.sk[n]+wxAdd/FD;return{name:n,holes:HOLES.map(()=>clamp(Math.round(m+gauss()*FN),-2,3)),m};});}
   }else if(mode==="weekly"){TEE="yellow";WX={cond:WKS.wx,wind:"light"};}else TEE=PR.tee;
   parts=[];startHole(firstHole);
   if(mode!=="daily")courseIntro();
@@ -2623,7 +2647,8 @@ function beginRound(mode,from,tier){
 function board(){
   const done=HOLES.map((h,i)=>scores[i]!=null);
   const me=HOLES.reduce((a,h,i)=>a+(done[i]?scores[i]-h.par:0),0);
-  const rows=FIELD.map(f=>({name:f.name,tp:f.holes.reduce((a,d,i)=>a+(done[i]?d:0),0)}));rows.push({name:"You",tp:me,me:true});
+  const mj=MJ&&MODE==="tour"&&CAREV==null?MJ.tot:null;
+  const rows=FIELD.map(f=>({name:f.name,tp:f.holes.reduce((a,d,i)=>a+(done[i]?d:0),0)+(mj?mj[f.name]||0:0)}));rows.push({name:"You",tp:me+(mj?mj.You||0:0),me:true});
   rows.sort((a,b)=>a.tp-b.tp||(a.me?-1:b.me?1:0));
   rows.forEach(r=>{const first=rows.findIndex(x=>x.tp===r.tp),n=rows.filter(x=>x.tp===r.tp).length;r.pos=first+1;r.tie=n>1;r.n=n;});
   return rows;
@@ -2633,7 +2658,7 @@ const posTxt=r=>(r.tie?"T":"")+r.pos;
 function boardHtml(rows,max){const me=rows.find(r=>r.me);let show=rows.slice(0,max);if(!show.includes(me))show.push(me);
   return `<table class="lb">${show.map(r=>`<tr class="${r.me?"me":""}"><td style="width:38px">${posTxt(r)}</td><td style="text-align:left">${r.name}</td><td>${tp(r.tp)}</td></tr>`).join("")}</table>`;}
 function payShare(i,n){const tot=PAYOUT.slice(0,n).reduce((a,b)=>a+b,0);return (PAYOUT[i]||0)/tot;}
-function prizeFor(rows){const me=rows.find(r=>r.me),n=rows.length;let sh=0;for(let k=0;k<me.n;k++)sh+=payShare(me.pos-1+k,n);return Math.round(TIER.purse*sh/me.n);}
+function prizeFor(rows){const me=rows.find(r=>r.me),n=rows.length;let sh=0;for(let k=0;k<me.n;k++)sh+=payShare(me.pos-1+k,n);return Math.round(TIER.purse*sh/me.n*(MJ?3:1));}
 const TOURS=[
  {id:"club",name:"Club Tour",tier:0,courses:["parkland","desert","coast"],need:null,blurb:"Monthly Medals · red tees"},
  {id:"national",name:"National Tour",tier:1,courses:["parkland","desert","coast","links","alpine"],need:{tour:"club",wins:2},blurb:"Opens · yellow tees"},
@@ -2660,12 +2685,13 @@ function mainMenu(){
   if(!DAILY_PREV&&!courseUnlocked(COURSE.id)){setCourse("parkland");startHole(0);phase="intro";}
   if(DAILY_PREV){setCourse(DAILY_PREV.course);DAILY_PREV=null;startHole(0);phase="intro";}
   const dst=dailyState(),dsp=dailySpec(),left=3-dst.tries,SV=loadSave();setTimeout(lbFlush,500);
+  const MJS=!SV?loadMJ():null,mjBtn=MJS&&MJS.rd>1?`<button class="mbtn" id="mMaj" style="border-color:var(--gold);background:#3a3a2a"><b>▶ Continue your Major · round ${MJS.rd} of 4</b><span>${COURSES.find(c=>c.id===MJS.course).name} · ${MJS.tot?tp(MJS.tot.You):""}${MJS.cut!=null?" · made the cut":""}</span></button>`:"";
   const cur=[...TOURS].reverse().find(tourUnlocked),nT=TOURS[TOURS.indexOf(cur)+1];
   const tsub=nT?`${cur.name} · ${tourWins(cur.id)} of ${nT.need.wins} wins to the ${nT.name}`:`${cur.name} · all courses open`;
   openCard("Golf Classic","",
    `<div class="hstrip"><button class="who" id="mName">👤 ${esc(PF.name||"Set name")}</button><span class="lv">Lv <b style="color:#fff">${PF.level}</b><i class="xpm"><i style="width:${Math.round(PF.xp/xpNeed(PF.level)*100)}%"></i></i></span><span class="cash">${money(PF.money)}</span></div>
    ${SV?`<div style="display:flex;gap:8px;margin-top:10px"><button class="mbtn" id="mCont" style="margin:0;flex:1;border-color:var(--gold);background:#3a3a2a;padding:10px 11px"><b>▶ Continue round</b><span>${saveSummary(SV)}</span></button><button class="mbtn" id="mDrop" style="margin:0;width:54px;font-size:18px;align-items:center;justify-content:center" title="Discard">✕</button></div>`:""}
-   <button class="mbtn gold" id="mTour" style="padding:14px 11px"><b style="font-size:20px">🏆 Tours</b><span>${tsub}</span></button>
+   ${mjBtn}<button class="mbtn gold" id="mTour" style="padding:14px 11px"><b style="font-size:20px">🏆 Tours</b><span>${tsub}</span></button>
    <div class="mgrid">
     <button class="mtile" id="mPrac"><span class="ic">⛳</span><b>Practice</b><span>Any course, your conditions</span></button>
     <button class="mtile" id="mDaily"><span class="ic">📅</span><b>Daily</b><span>${dsp.course.icon} ${left>0?`${left} tr${left===1?"y":"ies"} left`:"Back tomorrow"}${dst.best!=null?` · best ${dst.best===0?"ACE":Math.round(dst.best)+" ft"}`:""}</span></button>
@@ -2698,6 +2724,7 @@ function mainMenu(){
   $("mPrac").onclick=()=>{ac();coursePick("Practice",practiceMenu);};
   $("mPlayer").onclick=()=>{ac();playerMenu();};
   $("mShop").onclick=()=>{ac();shopMenu();};
+  if($("mMaj"))$("mMaj").onclick=()=>{ac();MJ=loadMJ();if(!MJ)return;MJ.go=true;setCourse(MJ.course);closeCard();beginRound("tour",0,TIERS[3]);};
   $("mHow").onclick=()=>{ac();howMenu();};
 }
 // ---- links: a home screen app keeps its own progress, separate from the browser, so links can be pasted into the app
@@ -3298,7 +3325,13 @@ function tourMenu(){
     return head+prog+T.courses.map(cid=>{const c=COURSES.find(x=>x.id===cid),b=tbest(cid,T.id);
       return `<button class="mbtn tev" data-t="${T.id}" data-c="${cid}" style="text-align:left;flex-direction:row;align-items:center;gap:10px;padding:9px 11px;margin-top:6px"><span style="font-size:24px">${c.icon}</span><span style="flex:1;display:flex;flex-direction:column;color:#fff;font-size:15px"><b>${c.tiers[T.tier][0]}</b><span>${c.name} · ${TEES[tier.tee].name} tees · purse ${money(tier.purse)}</span></span><span style="font-size:12px;font-weight:800;color:${b===1?"var(--gold)":"#aab1c4"}">${b?ord(b):"New"}</span></button>`;}).join("")+(T.soon?`<div class="rd" style="text-align:left;margin-top:6px">${T.soon}</div>`:"");}).join("");
   openCard("Tours","Win events to move up a tour and open new courses",html+`<button class="mbtn" id="tBack" style="margin-top:12px"><b>Back</b></button>`,null,null);
-  document.querySelectorAll(".tev").forEach(b=>b.onclick=()=>{const T=TOURS.find(x=>x.id===b.dataset.t);if(!tourUnlocked(T))return;setCourse(b.dataset.c);closeCard();beginRound("tour",0,TIERS[T.tier]);});
+  document.querySelectorAll(".tev").forEach(b=>b.onclick=()=>{const T=TOURS.find(x=>x.id===b.dataset.t);if(!tourUnlocked(T))return;setCourse(b.dataset.c);
+    if(T.id!=="pro"){closeCard();beginRound("tour",0,TIERS[T.tier]);return;}
+    const tier=TIERS[T.tier];openCard(COURSE.tiers[T.tier][0],`${COURSE.icon} ${COURSE.name} · Pro Tour`,
+      `<button class="mbtn gold" id="mjGo" style="padding:14px 11px"><b style="font-size:19px">🏆 Play it as a Major</b><span>4 rounds of 18 holes. Cut after round 2 (top 10 and ties). Purse ${money(tier.purse*3)}. Your progress saves between rounds.</span></button>
+       <button class="mbtn" id="mjOne"><b>⛳ Single round</b><span>One 18-hole round · purse ${money(tier.purse)}</span></button>`,"Back",tourMenu);
+    $("mjGo").onclick=()=>{MJ={rd:1,course:COURSE.id,go:true};saveMJ();closeCard();beginRound("tour",0,tier);};
+    $("mjOne").onclick=()=>{closeCard();beginRound("tour",0,tier);};});
   $("tBack").onclick=mainMenu;
 }
 function playerMenu(){
@@ -3379,7 +3412,7 @@ function howMenu(tab){if(tab)HOWTAB=tab;
      "Your drag still sets where the ball <b>lands</b>. With a draw or fade the arrow bends to show the route, so you can curl a shot round trees and doglegs.",
      "Big shapes are harder to control. The <b>Shot shaping</b> skill and better clubs bend it further and more reliably.",
      "With the <b>Pro swing</b> timing bar, stopping early or late adds unwanted curve as well as a push or pull.",
-     "The <b>back nine</b> on every course is built for this: big doglegs with trees on the inside of each bend."]),
+     "The <b>back nine</b> on every course is built for this: big doglegs with trees on the inside of each bend.","Off the tee there's also a <b>shot button</b>: <b>Punch</b> keeps it low and running, slipping under branches (not trunks), and <b>Flop</b> goes high and soft, up to 55 yards, and stops quickly."]),
    putt:ul(["On the green the line <b>wobbles</b>. Let go when it turns <b style='color:#6dff6a'>green</b> and the putt drops.",
      "The longer you pull, the harder you hit it. The line shows where the ball will roll, slopes included.",
      "Inside about 4 feet, a <b>Tap in</b> button appears: one tap and it's in.",
@@ -3395,7 +3428,7 @@ function howMenu(tab){if(tab)HOWTAB=tab;
      "<b>👕 Outfits</b>: caps, shirts, trousers, shoes and gloves change your golfer's look, patterns included, and some add skill bonuses. Wear them from the shop.",
      "Cart colours and ball trails are just for fun."]),
    modes:ul(["<b>🏆 Tours</b>: Club Tour → National Tour → World Tour → Pro Tour. Win events to move up and open new courses and tees.",
-     "Club Tour events play the <b>front nine</b>. National and World Tour events play the <b>back nine</b> (big doglegs). The Pro Tour plays a full <b>18 holes</b> with the timing swing.",
+     "Club Tour events play the <b>front nine</b>. National and World Tour events play the <b>back nine</b> (big doglegs). The Pro Tour plays a full <b>18 holes</b> with the timing swing.","Pro Tour events can be played as a <b>Major</b>: 4 rounds of 18, a cut after round 2 (top 10 and ties) and 3× the prize money. Your Major saves between rounds.","Beat a <b>personal record</b> (longest drive, longest putt, longest hole-out, closest approach, most birdies) and it flashes up in gold. After a great hole-out or a round, tap <b>📤 Share</b> for a clip or a scorecard picture.",
      "<b>🏅 Career</b>: a season calendar with a rival and trophies.",
      "<b>⛳ Practice</b>: any open course, your weather, wind, tees and ground. Choose the front 9, back 9 or all 18, and use replay shots.",
      "<b>📅 Daily</b>: closest to the pin, 3 tries a day. <b>🗓️ Weekly</b>: one tournament a week on online leaderboards.",
