@@ -31,6 +31,7 @@ canvas{position:fixed;left:0;top:0;display:block}
 #t1{padding:0 54px;font-weight:900;color:var(--gold);letter-spacing:.06em;font-size:21px;text-transform:uppercase}
 #t2{color:#b9c0d4;font-size:14px;margin-top:3px}
 #dots{display:flex;gap:7px;justify-content:center;padding:8px 0;border-top:1px solid var(--line)}
+#dots.h18{gap:3px}#dots.h18 .dot{width:16px;height:16px;font-size:8px}
 .dot{width:22px;height:22px;border-radius:50%;background:#333c55;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800}
 .dot.cur{border:3px solid var(--gold);background:#3a3a2a}
 .dot.under{background:#e8524a}.dot.par{background:#7d879e}.dot.over{background:#4a78d8}
@@ -728,9 +729,31 @@ function setCourse(id,early){
   if(!early)try{localStorage.setItem("parkland-classic-course",COURSE.id);}catch(e){}
 }
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c,true);}
+// Back nines (Dec 2026): every course has a second nine built for shaping. Each hole starts as its front-nine
+// twin mirrored, then gets a strong dogleg (par 5s a double bend) alternating left and right, so a draw or a fade
+// round the corner is the attacking line. The corner tree stands come from the dogleg corners.
+// RLEN: "front" (holes 1-9), "back" (holes 10-18) or "18".
+let RLEN="front";
+function mirrorDef(d0){const d=JSON.parse(JSON.stringify(d0)),P2=a=>[-a[0],a[1]],MX=o=>{if(o&&typeof o.x==="number")o.x=-o.x;return o;};
+  for(const k of["tee","teeR","teeW","teeB","pin","slope"])if(d[k])MX(d[k]);
+  if(d.green){MX(d.green);if(typeof d.green.ph==="number")d.green.ph=Math.PI-d.green.ph;}
+  if(d.line)d.line=d.line.map(P2);if(d.fairway)d.fairway=d.fairway.map(f=>f.map(P2));
+  for(const k of["bunkers","water"])if(d[k])d[k].forEach(o=>{MX(o);if(typeof o.rot==="number")o.rot=-o.rot;});
+  if(d.creeks)d.creeks.forEach(c=>{if(c.pts)c.pts=c.pts.map(P2);});
+  for(const k of["corners","clumps"])if(Array.isArray(d[k]))d[k].forEach(MX);
+  return d;}
+function backDef(d0,i){const d=mirrorDef(d0),sd=i%2?1:-1;
+  if(!(d.corners&&d.corners.length)){
+    if(d.par===4)dogify(d,[[0.5,sd*0.75]]);
+    else if(d.par>=5)dogify(d,[[0.36,sd*0.55],[0.68,-sd*0.65]]);
+    else if(d.par===3&&(d.pin.y-d.tee.y)>150)dogify(d,[[0.45,sd*0.3]]);}
+  d.name=(d.name||"Hole")+" II";d.seed=(d.seed|0)+4099;d.treeCount=Math.round((d.treeCount||50)*1.1);return d;}
+function backNine(){if(!COURSE.back)COURSE.back=COURSE.defs.map((d,i)=>buildHole(backDef(d,i),COURSE.theme));return COURSE.back;}
+function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.holes;return len==="back"?backNine():len==="18"?[...COURSE.holes,...backNine()]:COURSE.holes;}
+const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=46;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=47;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1435,11 +1458,11 @@ function updateHUD(){
   if((MODE==="challenge"||MODE==="weekly")&&CH){let me=0,th=0,n=0;HOLES.forEach((h,i)=>{if(scores[i]!=null){me+=scores[i];th+=CH.sc[i];n++;}});if(n){const d=me-th;vsS=` · <b style="color:var(--gold)">vs ${esc(CH.nm)}: ${d===0?"level":d<0?(-d)+" up":d+" down"}</b>`;}}
   const ppS=MODE==="pass"&&PP?`<b style="color:${PP.players[PP.cur].col}">${esc(PP.players[PP.cur].name)}</b> · `:"";
   const posS=MODE==="tour"&&FIELD.length&&scores.some(x=>x!=null)?(()=>{const m=board().find(r=>r.me);return ` · <b style="color:var(--gold)">${posTxt(m)} (${tp(m.tp)})</b>`;})():"";
-  $("t2").innerHTML=`<span class="tdot" style="width:11px;height:11px;margin:0 5px 2px 0;background:${TEES[TEE].col}"></span>${ppS}${HOLE.name} · Hole ${HI+1}/${HOLES.length} · Par ${HOLE.par} · ${HOLE.length}y · Shot ${Math.max(1,shot)}${posS}${vsS}`;
+  $("t2").innerHTML=`<span class="tdot" style="width:11px;height:11px;margin:0 5px 2px 0;background:${TEES[TEE].col}"></span>${ppS}${HOLE.name} · Hole ${holeNo(HI)}${RLEN==="back"?"":"/"+HOLES.length} · Par ${HOLE.par} · ${HOLE.length}y · Shot ${Math.max(1,shot)}${posS}${vsS}`;
   $("lie").textContent=LIENAME[lie]||lie.toUpperCase();
   $("ws").textContent=WIND.mph<3?"CALM":WIND.mph<8?"LIGHT":WIND.mph<14?"BREEZY":"STRONG";$("wx").innerHTML=(TH.night?"🌙":COND[WX.cond].icon)+(GND!=="normal"?`<span style="font-size:10px;font-weight:800;margin-left:3px;color:${GND==="firm"?"#f5cf4a":"#7fc8ff"}">${GND==="firm"?"FIRM":"SOFT"}</span>`:"");$("t1").textContent=MODE==="weekly"?"Weekly":MODE==="tour"&&TIER?TIER.short:MODE==="intro"?COURSE.name:MODE==="daily"?"Daily Challenge":MODE==="mini"&&MG?MINIS[MG.type].name:MODE==="challenge"?"Challenge":MODE==="pass"?"Pass & Play":MODE==="tut"?"Tutorial":"Practice Round";$("wm").textContent=WIND.mph+"mph";
   $("wa").style.transform=`rotate(${-WIND.ang}rad)`;
-  let h="";for(let i=0;i<HOLES.length;i++){const s=scores[i];h+=`<div class="dot ${i===HI&&s==null?"cur":""} ${s!=null?cls(s-HOLES[i].par):""}">${s!=null?s:""}</div>`;}
+  $("dots").classList.toggle("h18",HOLES.length>9);let h="";for(let i=0;i<HOLES.length;i++){const s=scores[i];h+=`<div class="dot ${i===HI&&s==null?"cur":""} ${s!=null?cls(s-HOLES[i].par):""}">${s!=null?s:""}</div>`;}
   $("dots").innerHTML=h;
   if(MODE==="mini"&&MG)$("t2").innerHTML=miniLine();
 }
@@ -1471,7 +1494,7 @@ function holeCard(){
     const full=firstHole===0&&HOLES.every((h,i)=>scores[i]!=null);let best="";
     if(full){PF.done=PF.done||{};PF.done[COURSE.id]=1;savePF();if(RCOURSES().every(c=>PF.done[c.id]))ach("tourist");
       if(RS.fw[1]&&RS.fw[0]===RS.fw[1])ach("fairways");if(!RS.three)ach("nothree");if(t.d<0)ach("underpar");if(t.d<0&&TEE==="white")ach("whiteunder");}
-    if(full){if(HOLES.length===9){ST.rounds++;ST.roundTotal+=t.ts;}{const c=ST.x.crs[COURSE.id]=ST.x.crs[COURSE.id]||[0,0,99];c[0]+=t.d;c[1]++;if(t.d<c[2])c[2]=t.d;}const bt=ST.bestByTee[CK()];if(!bt||t.ts<bt.score){ST.bestByTee[CK()]={score:t.ts,toPar:t.d,mode:MODE,date:new Date().toLocaleDateString("en-GB")};best=`<div class="newbest">🏆 New best ${recMode()==="tour"?"tournament":"practice"} round from the ${TEES[TEE].name.toLowerCase()} tees!</div>`;}saveStats();}
+    if(full){if(HOLES.length%9===0){ST.rounds+=HOLES.length/9;ST.roundTotal+=t.ts;}{const c=ST.x.crs[COURSE.id]=ST.x.crs[COURSE.id]||[0,0,99];c[0]+=t.d;c[1]++;if(t.d<c[2])c[2]=t.d;}const bt=ST.bestByTee[CK()];if(!bt||t.ts<bt.score){ST.bestByTee[CK()]={score:t.ts,toPar:t.d,mode:MODE,date:new Date().toLocaleDateString("en-GB")};best=`<div class="newbest">🏆 New best ${recMode()==="tour"?"tournament":"practice"} round from the ${TEES[TEE].name.toLowerCase()} tees!</div>`;}saveStats();}
     const avgD=RS.drives.length?Math.round(RS.drives.reduce((a,b)=>a+b,0)/RS.drives.length)+"y":"-",prox=RS.prox.length?ftxt(RS.prox.reduce((a,b)=>a+b,0)/RS.prox.length):"-";
     const rs=`<div class="tiles">${tile("Fairways",`${RS.fw[0]}/${RS.fw[1]}`)}${tile("Greens in reg",`${RS.gir[0]}/${RS.gir[1]}`)}${tile("Putts",RS.putts)}${tile("Avg drive",avgD)}${tile("Avg proximity",prox,"on greens in reg")}${tile("Best round",ST.bestByTee[CK()]?ST.bestByTee[CK()].score:"-",TEES[TEE].name+" tees · "+(recMode()==="tour"?"tournament":"practice"))}</div>`;
     if(t.d<0)setTimeout(()=>{crowd.cheer();burst(150,true);},300);
@@ -2431,14 +2454,14 @@ const canSave=()=>MODE==="tour"||MODE==="prac"||MODE==="pass"||MODE==="challenge
 function loadSave(){try{const v=JSON.parse(localStorage.getItem(SAVEK)||"null");return v&&COURSES.some(c=>c.id===v.course)?v:null;}catch(e){return null;}}
 function clearSave(){saveSig="";try{localStorage.removeItem(SAVEK);}catch(e){}}
 function saveRound(kind,nx){if(!canSave())return;
-  const o={kind,rball:RBALL,carev:CAREV,wkid:WKS?WKS.id:null,gh:GHREC,gnd:GND,rseed:RSEED,mode:MODE,course:COURSE.id,tier:TIER?TIERS.indexOf(TIER):-1,tee:TEE,wx:WX,rw:RW,scores,firstHole,field:FIELD,rs:RS,rxp:RXP,rups:RUPS,reps:REPS===Infinity?-1:REPS,pp:PP,ch:CH,hi:HI,strokes,ball:{x:ball.x,y:ball.y},lie,hs:HS,at:Date.now()};
+  const o={kind,rl:RLEN,rball:RBALL,carev:CAREV,wkid:WKS?WKS.id:null,gh:GHREC,gnd:GND,rseed:RSEED,mode:MODE,course:COURSE.id,tier:TIER?TIERS.indexOf(TIER):-1,tee:TEE,wx:WX,rw:RW,scores,firstHole,field:FIELD,rs:RS,rxp:RXP,rups:RUPS,reps:REPS===Infinity?-1:REPS,pp:PP,ch:CH,hi:HI,strokes,ball:{x:ball.x,y:ball.y},lie,hs:HS,at:Date.now()};
   if(nx)Object.assign(o,nx);try{localStorage.setItem(SAVEK,JSON.stringify(o));}catch(e){}}
 function saveSummary(v){const c=COURSES.find(x=>x.id===v.course),sc=v.pp?v.pp.players[0].scores:v.scores;let tp=0,n=0;
   (sc||[]).forEach((x,i)=>{if(x!=null){tp+=x-c.defs[i].par;n++;}});
   const m=v.mode==="tour"?c.tiers[v.tier][0]:v.mode==="pass"?`Pass & play · ${v.pp.players.length} players`:v.mode==="challenge"?"Challenge":"Practice";
   return `${c.icon} ${m} · hole ${Math.min(9,v.hi+1)}${n&&!v.pp?` · ${tp===0?"E":(tp>0?"+":"")+tp} thru ${n}`:""}`;}
 function resumeRound(v){
-  if(v.mode==="weekly")WKS=weeklySpec(v.wkid);CAREV=v.carev??null;RBALL=v.rball||"std";setCourse(v.course);GHREC=v.gh||null;GA=null;GND=v.gnd||"normal";RSEED=v.rseed??null;MODE=v.mode;TIER=v.tier>=0?TIERS[v.tier]:null;TEE=v.tee;WX=v.wx;RW=v.rw||[];firstHole=v.firstHole||0;FIELD=v.field||[];RS=v.rs;RXP=v.rxp||0;RUPS=v.rups||0;
+  if(v.mode==="weekly")WKS=weeklySpec(v.wkid);CAREV=v.carev??null;RBALL=v.rball||"std";setCourse(v.course);RLEN=v.rl===true?"18":(v.rl||"front");HOLES=holesFor(RLEN);GHREC=v.gh||null;GA=null;GND=v.gnd||"normal";RSEED=v.rseed??null;MODE=v.mode;TIER=v.tier>=0?TIERS[v.tier]:null;TEE=v.tee;WX=v.wx;RW=v.rw||[];firstHole=v.firstHole||0;FIELD=v.field||[];RS=v.rs;RXP=v.rxp||0;RUPS=v.rups||0;
   REPS=v.reps<0?Infinity:v.reps||0;PP=v.pp||null;CH=v.ch||null;MG=null;scores=PP?PP.players[PP.cur].scores:(v.scores||[]);parts=[];
   startHole(v.hi);
   if(v.kind==="mid"){ball.x=v.ball.x;ball.y=v.ball.y;lie=v.lie;strokes=v.strokes;HS=v.hs;phase="aim";}
@@ -2473,6 +2496,9 @@ function gauss(){return Math.sqrt(-2*Math.log(Math.random()+1e-9))*Math.cos(2*Ma
 const rollGround=()=>{const r=Math.random();return r<0.3?"firm":r<0.7?"normal":"soft";};
 function beginRound(mode,from,tier){
   if(mode!=="tour")CAREV=null;
+  RLEN=mode==="tour"&&tier?(tier.id==="pro"?"18":tier.id==="club"?"front":"back"):mode==="prac"?(PR.len||"front"):mode==="challenge"&&CH&&CH.rl?CH.rl:"front";
+  HOLES=holesFor(RLEN);if(HOLES===COURSE.holes)RLEN="front";if((from||0)>=HOLES.length)from=0;
+  if(RLEN!=="front")setTimeout(()=>toast(RLEN==="18"?"🏆 A full 18 holes: the back nine has big doglegs":"↩️ The back nine: big doglegs, bend it round the corners"),2600);
   clearSave();GA=null;GHREC=(mode==="tour"||mode==="prac"||mode==="challenge"||mode==="weekly")?HOLES.map(()=>[]):null;RSEED=mode==="weekly"?WKS.ps:mode==="challenge"?(CH&&CH.ps!=null?CH.ps:null):(mode==="tour"||mode==="prac"||mode==="pass")?Math.floor(Math.random()*1e9):null;
   GND=mode==="weekly"?WKS.g:mode==="challenge"?(CH&&CH.g||"normal"):mode==="tour"?rollGround():(mode==="prac"||mode==="pass")?(PR.gnd==="random"?rollGround():PR.gnd||"normal"):"normal";
   if(GND!=="normal")setTimeout(()=>toast(GND==="firm"?"🌵 Firm and fast: extra run":"💧 Soft: the ball stops quick"),900);
@@ -2571,7 +2597,7 @@ function mainMenu(){
   $("mPrac").onclick=()=>{ac();coursePick("Practice",practiceMenu);};
   $("mPlayer").onclick=()=>{ac();playerMenu();};
   $("mShop").onclick=()=>{ac();shopMenu();};
-  $("mHow").onclick=()=>{ac();openCard("How to play","",HOW+`<ul class="how"><li>Tap the <b>ball button</b> to choose topspin (low, runs out) or backspin (high, stops). Better clubs make spin stronger.</li><li><b>Tours</b> give prize money and full XP. Win events to move up a tour and open new courses.</li></ul><button class="mbtn gold" id="hTut" style="margin:0 0 10px"><b>🎓 Play the tutorial</b><span>A guided hole that walks you through every shot</span></button>`,"Back",mainMenu);$("hTut").onclick=()=>{ac();startTutorial();};};
+  $("mHow").onclick=()=>{ac();howMenu();};
 }
 // ---- links: a home screen app keeps its own progress, separate from the browser, so links can be pasted into the app
 const isApp=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
@@ -2971,7 +2997,7 @@ function askName(then){
 function sendChallenge(prev){
   askName(nm=>{
     const tot=scores.reduce((a,b)=>a+(b||0),0),par=HOLES.reduce((a,h)=>a+h.par,0);
-    const spec={v:1,c:COURSE.id,t:TEE,p:proOn()?1:0,g:GND,ps:RSEED,wx:WX.cond,wd:HOLES.map((h,i)=>RW[i]?[RW[i].mph,Math.round(RW[i].ang*57.3)]:[0,0]),sc:HOLES.map((h,i)=>scores[i]),nm};
+    const spec={v:1,c:COURSE.id,rl:RLEN!=="front"?RLEN:undefined,t:TEE,p:proOn()?1:0,g:GND,ps:RSEED,wx:WX.cond,wd:HOLES.map((h,i)=>RW[i]?[RW[i].mph,Math.round(RW[i].ang*57.3)]:[0,0]),sc:HOLES.map((h,i)=>scores[i]),nm};
     if(GHREC&&GHREC.every((h,i)=>scores[i]==null||h.length))spec.gh=GHREC.map(h=>h.map(r=>[...r.s,...r.l,...(r.e||r.l)].map(v=>Math.round(v*2)/2).concat(Math.round(r.a*2)/2)));
     if(prev)spec.vs={nm:prev.nm,sc:prev.sc};
     spec.ci=chNewId();chRemember(spec.ci,{c:COURSE.name,ic:COURSE.icon,tee:TEE,sc:spec.sc,par:HOLES.map(h=>h.par),vs:prev?prev.nm:null});
@@ -3211,7 +3237,7 @@ function shopMenu(tab){if(tab)SHOPTAB=tab;PF.own=PF.own||{};PF.eq=PF.eq||{};PF.b
   document.querySelectorAll("[data-eqo]").forEach(b=>b.onclick=()=>{const o=OF(b.dataset.eqo);PF.eq[o.cat]=PF.eq[o.cat]===o.id?null:o.id;savePF();shopMenu();});
 }
 function chips(id,opts,cur){return `<div class="chips" id="${id}">`+opts.map(([v,l])=>`<button class="chip${v==cur?" on":""}" data-v="${v}">${l}</button>`).join("")+`</div>`;}
-let PR={cond:"sunny",wind:"light",hole:0,tee:TEE,rep:3,pro:0,gnd:"random"};try{PR.pro=+localStorage.getItem("golf-classic-pro")||0;}catch(e){}let REPS=0;
+let PR={cond:"sunny",wind:"light",hole:0,len:"front",tee:TEE,rep:3,pro:0,gnd:"random"};try{PR.pro=+localStorage.getItem("golf-classic-pro")||0;}catch(e){}let REPS=0;
 function practiceMenu(){
   openCard("Practice Round",`${COURSE.icon} ${COURSE.name} · half XP`,
    `<div class="plab">Tees</div>`+chips("pT",[["red","🔴 Red ×0.75"],["yellow","🟡 Yellow ×1"],["white","⚪ White ×1.5"],["black","⚫ Black ×2"]],PR.tee)+
@@ -3220,15 +3246,64 @@ function practiceMenu(){
    `<div class="plab">Weather</div>`+chips("pC",[["sunny","☀️ Sunny"],["overcast","☁️ Overcast"],["rain","🌧️ Rain"],["snow","❄️ Snow"]],PR.cond)+
    `<div class="plab">Wind</div>`+chips("pW",[["calm","Calm"],["light","Light"],["breezy","Breezy"],["strong","Strong"],["random","Random"]],PR.wind)+
    `<div class="plab">Replay shots</div>`+chips("pR",[[0,"None"],[3,"3"],[5,"5"],[-1,"Unlimited"]],PR.rep)+
-   `<div class="plab">Start at hole</div>`+chips("pH",HOLES.map((h,i)=>[i,String(i+1)]),PR.hole)+
+   (COURSE.defs.length===9&&!COURSE.custom?`<div class="plab">Holes</div>`+chips("pL",[["front","Front 9"],["back","Back 9 (doglegs)"],["18","18 holes"]],PR.len||"front"):"")+
+   `<div class="plab">Start at hole</div>`+chips("pH",COURSE.holes.map((h,i)=>[i,String(i+1)]),Math.min(PR.hole,COURSE.holes.length-1))+
    `<div id="pHn" class="pname"></div><button class="mbtn" id="pBack" style="margin-top:4px"><b>Back</b></button>`,
    "Tee off",()=>{WX={cond:PR.cond,wind:PR.wind};try{localStorage.setItem("parkland-classic-tee",PR.tee);localStorage.setItem("golf-classic-pro",PR.pro);}catch(e){}beginRound("prac",PR.hole);});
   const wire=(id,key,num)=>$(id).querySelectorAll(".chip").forEach(b=>b.onclick=()=>{PR[key]=num?+b.dataset.v:b.dataset.v;$(id).querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===b));nm();});
-  const nm=()=>{TEE=PR.tee;const h=HOLES[PR.hole];$("pHn").textContent=`${h.name} · Par ${h.par} · ${h.length}y from the ${TEES[PR.tee].name.toLowerCase()} tees`;};
-  wire("pT","tee");wire("pP","pro",true);wire("pG","gnd");wire("pC","cond");wire("pW","wind");wire("pH","hole",true);wire("pR","rep",true);nm();
+  const nm=()=>{TEE=PR.tee;const h=COURSE.holes[PR.hole]||COURSE.holes[0];$("pHn").textContent=`${h.name} · Par ${h.par} · ${h.length}y from the ${TEES[PR.tee].name.toLowerCase()} tees`;};
+  wire("pT","tee");wire("pP","pro",true);wire("pG","gnd");wire("pC","cond");wire("pW","wind");wire("pH","hole",true);wire("pR","rep",true);if($("pL"))wire("pL","len");nm();
   $("pBack").onclick=pickBack;
 }
 function closeCard(){$("card").classList.remove("on");cardOpen=false;}
+// How to play: tabbed guide (shots, spin and shape, putting, levelling up, shop, modes)
+let HOWTAB="shots";
+function howMenu(tab){if(tab)HOWTAB=tab;
+  const T=[["shots","🏌️ Shots"],["shape","🌀 Spin & shape"],["putt","⛳ Putting"],["level","⭐ Levelling up"],["shop","🛒 Shop"],["modes","🏆 Modes"]];
+  const tabs=`<div class="chips" style="margin-bottom:8px">${T.map(([k,l])=>`<button class="chip${HOWTAB===k?" on":""}" data-how="${k}">${l}</button>`).join("")}</div>`;
+  const ul=a=>`<ul class="how">${a.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+  const SKL=SKILLS.map(([k,n,d])=>`<b>${n}</b>: ${d.charAt(0).toLowerCase()+d.slice(1)}`);
+  const B={
+   shots:ul(["<b>Drag back</b> from anywhere on the screen. The further you pull, the further the ball carries. The club is picked for you from the distance.",
+     "Move your finger to <b>aim</b>, then <b>let go</b> to hit. Slide back into the dashed circle and let go there to <b>cancel</b>.",
+     "Pulling to <b>full power</b> (⚠ in the panel) costs control: expect a wider miss.",
+     "The aim arrow turns <b style='color:#ff6a5a'>red</b> if that line hits a tree and <b style='color:#ffb238'>amber</b> if a small miss could clip one. Trees are big: go round or over them.",
+     "<b>Wind</b> pushes the ball sideways and holds it up or knocks it down. Rain and snow kill the roll. <b>Firm</b> ground runs, <b>soft</b> ground stops.",
+     "Rough, deep rough and sand cost distance and accuracy. On Alpine holes, read the <b>plays like</b> yardage for slopes.",
+     "Tap <b>🦅 Bird's-eye</b> to see the whole hole."]),
+   shape:ul(["Tap the <b>ball button</b> to open the spin ball, then tap where to strike it.",
+     "<b>High</b> = topspin: flies lower and runs out. <b>Low</b> = backspin: flies higher and stops quickly, and the best wedges spin it back.",
+     "<b>Left</b> = draw: curves right to left and runs on after landing. <b>Right</b> = fade: curves left to right and stops quicker. The outer dots are a <b>big</b> draw or fade.",
+     "Mix them: a high-left strike is a topspin draw, a low-right strike a backspin fade.",
+     "Your drag still sets where the ball <b>lands</b>. With a draw or fade the arrow bends to show the route, so you can curl a shot round trees and doglegs.",
+     "Big shapes are harder to control. The <b>Shot shaping</b> skill and better clubs bend it further and more reliably.",
+     "With the <b>Pro swing</b> timing bar, stopping early or late adds unwanted curve as well as a push or pull.",
+     "The <b>back nine</b> on every course is built for this: big doglegs with trees on the inside of each bend."]),
+   putt:ul(["On the green the line <b>wobbles</b>. Let go when it turns <b style='color:#6dff6a'>green</b> and the putt drops.",
+     "The longer you pull, the harder you hit it. The line shows where the ball will roll, slopes included.",
+     "Inside about 4 feet, a <b>Tap in</b> button appears: one tap and it's in.",
+     "The <b>Putting</b> skill makes the line wobble less and move slower. A better putter makes the hole play bigger."]),
+   level:ul(["Every round earns <b>XP</b>: more for better scores, chip-ins and good stats. Practice gives half XP; Tours give full XP.",
+     "Harder tees pay more: Red ×0.75, Yellow ×1, White ×1.5, Black ×2.",
+     `Each level needs a bit more XP (${xpNeed(1)} for level 2, then 100 more each level). <b>Every level gives you 1 skill point.</b>`,
+     "Spend skill points in <b>👤 Player</b>. Each skill goes up to level 10:"])+ul(SKL)+ul(["Some outfits from the shop add a bonus to a skill on top of your points.",
+     "<b>🏅 Awards</b> (achievements) pay money and XP the first time you earn them."]),
+   shop:ul(["Earn money from <b>Tour prize money</b>, <b>Awards</b> and the <b>Daily</b> challenge.",
+     `<b>🏌️ Clubs</b>: Driver, Woods & Irons, Wedges and Putter each have ${GMAX} upgrades (${PRICES.map(money).join(", ")}). Each one adds distance, control or spin, and makes draws and fades bend more.`,
+     "<b>⚪ Balls</b>: packs of 3. One goes in play each round, plus another each time you lose one in water or out of bounds. Pick which ball is in your bag.",
+     "<b>👕 Outfits</b>: caps, shirts, trousers, shoes and gloves change your golfer's look, patterns included, and some add skill bonuses. Wear them from the shop.",
+     "Cart colours and ball trails are just for fun."]),
+   modes:ul(["<b>🏆 Tours</b>: Club Tour → National Tour → World Tour → Pro Tour. Win events to move up and open new courses and tees.",
+     "Club Tour events play the <b>front nine</b>. National and World Tour events play the <b>back nine</b> (big doglegs). The Pro Tour plays a full <b>18 holes</b> with the timing swing.",
+     "<b>🏅 Career</b>: a season calendar with a rival and trophies.",
+     "<b>⛳ Practice</b>: any open course, your weather, wind, tees and ground. Choose the front 9, back 9 or all 18, and use replay shots.",
+     "<b>📅 Daily</b>: closest to the pin, 3 tries a day. <b>🗓️ Weekly</b>: one tournament a week on online leaderboards.",
+     "<b>🎯 Mini games</b>: closest to the pin, putting challenge and long drive. <b>👨‍👩‍👧 Pass & play</b>: 2 to 4 players on one phone.",
+     "Send a <b>challenge link</b> after any round: your friend plays the same holes and wind against your ghost. The <b>Course designer</b> lets you build and share your own holes."])};
+  openCard("How to play","",tabs+B[HOWTAB]+`<button class="mbtn gold" id="hTut" style="margin:6px 0 10px"><b>🎓 Play the tutorial</b><span>A guided hole that walks you through every shot</span></button>`,"Back",mainMenu);
+  document.querySelectorAll("[data-how]").forEach(b=>b.onclick=()=>{ac();howMenu(b.dataset.how);});$("hTut").onclick=()=>{ac();startTutorial();};
+}
+
 $("menuBtn").addEventListener("click",()=>{if(cardOpen)return;drag=null;mainMenu();});
 cdInit();
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c);}
