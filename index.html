@@ -763,7 +763,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=53;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=54;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1403,12 +1403,16 @@ function computeAim(){
   if(shotType==="punch")carry*=0.65;else if(shotType==="flop")carry=Math.min(carry,55*(TH.lowG?1.25:1));
   const A={ok:true,putt:false,ang,carry,club,power,px,py,len,type:shotType};
   if(MODE!=="intro"){A.tree=treePredict(A,0);
-    if(!A.tree){let em=errMul(lie,power,club);if(power>0.93)em*=1.9;const sp=SPREAD[lie]*em*0.7*Math.PI/180;A.near=treePredict(A,sp)||treePredict(A,-sp);}}
+    if(!A.tree){// amber = a normal miss could clip a tree: same error as takeShot, including the extra wobble a draw or fade puts on the bend
+      const shN=Math.abs(shapeSel);let em=errMul(lie,power,club)*(1+0.3*shN*clamp(1-0.06*SK("shaping"),0.4,1));if(shotType==="punch")em*=1.2;else if(shotType==="flop")em*=1.5*clamp(1-0.05*SK("touch"),0.5,1);if(power>0.93)em*=1.9;
+      const sp=SPREAD[lie]*em*0.7*Math.PI/180,v=shN?0.25*shN*clamp(1-0.07*SK("shaping"),0.3,1):0;
+      A.near=treePredict(A,sp)||treePredict(A,-sp);
+      if(!A.near&&v)A.near=treePredict(A,0,1+v)||treePredict(A,0,1-v)||treePredict(A,sp,1+v)||treePredict(A,-sp,1+v)||treePredict(A,sp,1-v)||treePredict(A,-sp,1-v);}}
   return A;
 }
 // would this shot clip a tree if it flew exactly as aimed (no random error)? Same flight maths as takeShot.
-function treePredict(a,off){
-  const cl=a.club,e=spinSel*(1+0.3*GR(spinGroup(cl)))*BL().spin,ang=a.ang+(off||0);let carry=a.carry;const bow=shapeBow(shapeSel,carry,cl),bx=-Math.sin(ang)*bow,by=Math.cos(ang)*bow;
+function treePredict(a,off,bm){
+  const cl=a.club,e=spinSel*(1+0.3*GR(spinGroup(cl)))*BL().spin,ang=a.ang+(off||0);let carry=a.carry;const bow=shapeBow(shapeSel,carry,cl)*(bm??1),bx=-Math.sin(ang)*bow,by=Math.cos(ang)*bow;
   if(HOLE.elev){const base=carry;for(let k=0;k<3;k++){const lx=ball.x+Math.cos(ang)*carry,ly=ball.y+Math.sin(ang)*carry;carry=clamp(base+(elevAt(ball.x,ball.y)-elevAt(lx,ly))*ELEV_K,base*0.6,base*1.4);}}
   const dx=Math.cos(ang)*carry,dy=Math.sin(ang)*carry,wk=WIND.mph/220*carry*(0.7+cl.apex*2.2)*clamp(1-0.08*e,0.7,1.4),wx=Math.cos(WIND.ang)*wk,wy=Math.sin(WIND.ang)*wk;
   const ty=a.type||"normal",apex=ty==="punch"?Math.min(2.4,carry*0.03+0.8):(carry*cl.apex+1.2)*clamp(1-0.12*e,0.55,1.6)*(TH.lowG?2:1)*(ty==="flop"?2.6:1),sx=ball.x,sy=ball.y;
@@ -2369,7 +2373,7 @@ function drawAim(){
     // bend drawn to the true proportions of the flight: the arrow stands for the whole shot, so its bow is the real bow over the carry
     const realBow=shapeSel?shapeBow(shapeSel,a.carry,a.club)/Math.max(a.carry,1)*(ex-sx0?Math.hypot(ex-sx0,ey-sy0):al):0,bowPx=0,nx2=uy2,ny2=-ux2,AP=[];
     for(let k=0;k<=16;k++){const u=k/16,o=bowPx*4*u*(1-u);AP.push([sx0+(ex-sx0)*u+nx2*o,sy0+(ey-sy0)*u+ny2*o]);}
-    if(shapeSel)drawShapeTarget(a);
+    if(shapeSel)drawShapeTarget(a,a.tree?"rgba(255,74,58,.85)":a.near?"rgba(255,178,56,.85)":null);
     const pth=()=>{ctx.beginPath();AP.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));};
     ctx.lineCap="round";ctx.lineJoin="round";ctx.lineWidth=7;ctx.strokeStyle="rgba(30,30,30,.45)";pth();ctx.stroke();
     ctx.lineWidth=4;ctx.strokeStyle=tc;pth();ctx.stroke();
@@ -2382,9 +2386,9 @@ function drawAim(){
 }
 // draws and fades only: where the ball lands with no wind or slope (you still judge those), the faint curved route,
 // and the spread a strike can land in: green for a pure strike, amber for a fair one, red for the worst. Same error maths as takeShot.
-function drawShapeTarget(a){const s=cam.s,c=Math.cos(a.ang),sn=Math.sin(a.ang),L=a.carry,lx=ball.x+c*L,ly=ball.y+sn*L,bow=shapeBow(shapeSel,L,a.club);
+function drawShapeTarget(a,rc){const s=cam.s,c=Math.cos(a.ang),sn=Math.sin(a.ang),L=a.carry,lx=ball.x+c*L,ly=ball.y+sn*L,bow=shapeBow(shapeSel,L,a.club);
   const pts=[];for(let k=0;k<=24;k++){const u=k/24,o=bow*4*u*(1-u);pts.push([SX(ball.x+c*L*u-sn*o),SY(ball.y+sn*L*u+c*o)]);}
-  ctx.save();ctx.setLineDash([3,7]);ctx.lineCap="round";ctx.lineWidth=3;ctx.strokeStyle="rgba(255,255,255,.45)";ctx.beginPath();pts.slice(4).forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.setLineDash([]);
+  ctx.save();ctx.setLineDash([3,7]);ctx.lineCap="round";ctx.lineWidth=3;ctx.strokeStyle=rc||"rgba(255,255,255,.45)";ctx.beginPath();pts.slice(4).forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.setLineDash([]);
   let em=errMul(lie,a.power,a.club)*(1+0.3*Math.abs(shapeSel)*clamp(1-0.06*SK("shaping"),0.4,1));if(a.type==="punch")em*=1.2;else if(a.type==="flop")em*=1.5*clamp(1-0.05*SK("touch"),0.5,1);if(a.power>0.93)em*=1.9;
   const lat=L*Math.tan(SPREAD[lie]*em*Math.PI/180),lon=L*CVAR[lie]*em,rot=Math.atan2(-sn,c);
   let x=SX(lx),y=SY(ly);const top=topH+96;
