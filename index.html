@@ -758,7 +758,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=49;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=50;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1137,7 +1137,7 @@ function ghStart(l,ap){if(GHREC&&GHREC[HI])GHREC[HI].push({s:[ball.x,ball.y],l:l
   if((MODE==="challenge"||MODE==="weekly")&&CH&&CH.gh&&CH.gh[HI]&&CH.gh[HI][strokes-1])GA={i:strokes-1,t:0};}
 function ghEnd(){const h=GHREC&&GHREC[HI],r=h&&h[h.length-1];if(r&&!r.e)r.e=[ball.x,ball.y];}
 function takeShot(a){
-  CU=null;LC=null;snap={x:ball.x,y:ball.y,lie,strokes};strokes++;hideReplay();trail=[];
+  CU=null;LC=null;clipReset();snap={x:ball.x,y:ball.y,lie,strokes};strokes++;hideReplay();trail=[];
   lastPutt=!!a.putt;if(a.putt&&HS)HS.putts++;shotStartD=Math.hypot(HOLE.pin.x-ball.x,HOLE.pin.y-ball.y);
   if(a.putt){
     const pk=0,pv=a.v*(1+(Math.random()-.5)*2*(0.02+0.15*a.power)*pk),pa=a.ang+(Math.random()-.5)*2*(0.3+5*a.power)*pk*Math.PI/180;
@@ -1274,6 +1274,8 @@ function holed(){
   sfx("cup");hideReplay();updateHUD();
   const diff=strokes-HOLE.par,name=scoreName(diff,strokes);
   // the golfer reacts where they played the last shot: jump for an ace or eagle, fist pump for a birdie, cap tip for a par, groan for worse
+  CLIP.worthy=MODE!=="tut"&&(strokes===1||diff<=-1||(!lastPutt&&shotStartD>=8)||(lastPutt&&shotStartD*3>=20));
+  CLIP.label=strokes===1?`Hole in one! ${Math.round(shotStartD)}y at ${HOLE.name}`:!lastPutt&&strokes>1?`Holed out from ${Math.round(shotStartD)}y for ${scoreName(diff,strokes).toLowerCase()}`:lastPutt?`${Math.round(shotStartD*3)} ft putt for ${scoreName(diff,strokes).toLowerCase()}`:scoreName(diff,strokes);
   REACT={k:strokes===1||diff<=-2?"jump":diff===-1?"pump":diff===0?"tip":"dismay",at:time,x:snap?snap.x:ball.x,y:snap?snap.y:ball.y,ang:Math.atan2(HOLE.pin.y-(snap?snap.y:ball.y),HOLE.pin.x-(snap?snap.x:ball.x))};
   // hole-out bonus line
   let sub=null;
@@ -1456,7 +1458,7 @@ const SPINOPT=[[2,"⇈","Top 2","Low flight, runs a long way"],[1,"↑","Top 1",
 let TAP=null;const TAPR=1.35; // about 4 ft
 function canTap(){return phase==="aim"&&isPutt()&&!cardOpen&&!drag&&MODE!=="mini"&&MODE!=="intro"&&Math.hypot(HOLE.pin.x-ball.x,HOLE.pin.y-ball.y)<TAPR;}
 function updTapBtn(){const b=$("tapBtn"),on=canTap();if((b.style.display!=="none")!==on)b.style.display=on?"block":"none";}
-function tapIn(){if(!canTap())return;ac();CU=null;snap={x:ball.x,y:ball.y,lie,strokes};strokes++;hideReplay();trail=[];lastPutt=true;if(HS)HS.putts++;shotStartD=Math.hypot(HOLE.pin.x-ball.x,HOLE.pin.y-ball.y);
+function tapIn(){if(!canTap())return;ac();CU=null;clipReset();snap={x:ball.x,y:ball.y,lie,strokes};strokes++;hideReplay();trail=[];lastPutt=true;if(HS)HS.putts++;shotStartD=Math.hypot(HOLE.pin.x-ball.x,HOLE.pin.y-ball.y);
   ghStart();TAP={x:ball.x,y:ball.y,t:0};shotDir={x:(HOLE.pin.x-ball.x)/(shotStartD||1),y:(HOLE.pin.y-ball.y)/(shotStartD||1)};phase="tap";sfx("putt");updateHUD();updTapBtn();}
 function updSpinBtn(){const d=$("sArrow");d.style.left=(50+shapeSel*17)+"%";d.style.top=(50-spinSel*17)+"%";
   $("sLab").textContent=spinSel||shapeSel?[spinSel?SPINNAME[spinSel].replace(" ",""):"",shapeSel?SHAPESHORT[shapeSel]:""].filter(Boolean).join(" "):"Spin";$("spinBtn").classList.toggle("set",!!(spinSel||shapeSel));
@@ -1523,7 +1525,7 @@ function holeCard(){
   const lbH=MODE==="tour"?`<div class="plab">Leaderboard · thru ${HOLES.filter((h,i)=>scores[i]!=null).length}</div>`+boardHtml(board(),5):"";
   const line=`${HS.putts} putt${HS.putts===1?"":"s"}`+(HOLE.par>=4?` · Fairway ${HS.fw?"✓":"✗"}`:"")+` · Green in reg ${HS.gir?"✓":"✗"}`+(HS.newRec?`<br><b style="color:var(--gold)">🏆 New record: ${HS.newRec}</b>`:"");
   const chL=MODE==="challenge"&&CH?`<br><b style="color:var(--gold)">${esc(CH.nm)} scored ${CH.sc[HI]} here · ${s<CH.sc[HI]?"you win the hole":s>CH.sc[HI]?"they win the hole":"halved"}</b>`:"";
-  if(!last)openCard(scoreName(d,s),`Hole ${holeNo(HI)} · Par ${HOLE.par} · ${s} stroke${s>1?"s":""}<br>${line}${xpLine}${chL}`,lbH+t.html,"Next hole",()=>startHole(HI+1));
+  if(!last){openCard(scoreName(d,s),`Hole ${holeNo(HI)} · Par ${HOLE.par} · ${s} stroke${s>1?"s":""}<br>${line}${xpLine}${chL}`,clipBtnHtml()+lbH+t.html,"Next hole",()=>startHole(HI+1));wireClip();}
   else{
     const full=firstHole===0&&HOLES.every((h,i)=>scores[i]!=null);let best="";
     if(full&&recOn())recCheck("birdies",RS.birdies||0,(a,b)=>a>b,v=>String(v),"Most birdies in a round");
@@ -1543,13 +1545,13 @@ function holeCard(){
       if(me.pos===1){setTimeout(()=>{crowd.huge();burst(220,true);},400);ach(["win1","win2","win3","win3"][TIERS.indexOf(TIER)]);}
       const carH=CAREV!=null?careerAfter(rows):"";
       openCard(me.pos===1?"🏆 CHAMPION!":`Finished ${posTxt(me)}`,`${TIER.name} · ${t.ts} shots (${tp(t.d)})`,
-        `<button class="mbtn gold" id="mkCh2"><b>📨 Challenge a friend</b><span>Same course, tees, weather and wind</span></button><div style="height:8px"></div><div class="tiles">${tile("Prize",money(prize))}${tile("XP earned","+"+RXP)}${tile("Level",PF.level,RUPS?`+${RUPS} this round`:"")}</div>`+carH+newly+best+boardHtml(rows,10)+rs+t.html,carH?"Season table":"Back to menu",carH?()=>careerMenu():mainMenu);
-      setTimeout(()=>{const b=$("mkCh2");if(b)b.onclick=()=>sendChallenge(null);},0);
+        clipBtnHtml()+cardBtnHtml()+`<button class="mbtn gold" id="mkCh2"><b>📨 Challenge a friend</b><span>Same course, tees, weather and wind</span></button><div style="height:8px"></div><div class="tiles">${tile("Prize",money(prize))}${tile("XP earned","+"+RXP)}${tile("Level",PF.level,RUPS?`+${RUPS} this round`:"")}</div>`+carH+newly+best+boardHtml(rows,10)+rs+t.html,carH?"Season table":"Back to menu",carH?()=>careerMenu():mainMenu);
+      setTimeout(()=>{const b=$("mkCh2");if(b)b.onclick=()=>sendChallenge(null);},0);wireClip();wireCard();
       return;
     }
     if(MODE==="challenge"&&CH)return challengeEnd(t);
-    const chBtn=full?`<button class="mbtn gold" id="mkCh"><b>📨 Challenge a friend</b><span>Send a link to play this exact round: same course, tees, weather and wind</span></button>`:"";
-    setTimeout(()=>{const b=$("mkCh");if(b)b.onclick=()=>sendChallenge(null);},0);
+    const chBtn=clipBtnHtml()+cardBtnHtml()+(full?`<button class="mbtn gold" id="mkCh"><b>📨 Challenge a friend</b><span>Send a link to play this exact round: same course, tees, weather and wind</span></button>`:"");
+    setTimeout(()=>{const b=$("mkCh");if(b)b.onclick=()=>sendChallenge(null);},0);wireClip();wireCard();
     openCard(MODE==="tour"?"TOURNAMENT OVER":"ROUND COMPLETE",`${t.ts} shots · ${t.d===0?"level par":t.d<0?(-t.d)+" under par":t.d+" over par"}`+(full?"":"<br><span style='font-size:12px'>Partial round, not counted for best round</span>"),`<div class="tiles">${tile("XP earned","+"+RXP,"practice: half XP")}${tile("Level",PF.level)}${tile("Money",money(PF.money))}</div>`+chBtn+best+rs+t.html,"Back to menu",mainMenu);
   }
 }
@@ -2482,10 +2484,64 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(0.05,Math.max
   const w=innerWidth||W,h=innerHeight||H;if(Math.abs(w-W)>1||Math.abs(h-H)>1||!cv.width||!cv.height)resize();
   if(![cam.x,cam.y,cam.s].every(Number.isFinite)||cam.s<=0){cam.x=ball.x;cam.y=ball.y;cam.s=1.2;}
   if(![ball.x,ball.y].every(Number.isFinite)){ball.x=HOLE.tee.x;ball.y=HOLE.tee.y+0.5;ball.h=0;}
-  try{update(dt);render();FERR=0;
+  try{update(dt);render();clipFrame(dt);FERR=0;
     if(++FN%180===0&&phase!=="flight"){const p=ctx.getImageData(cv.width>>1,cv.height-10,1,1).data;if(p[3]===0)freshCanvas();}}
   catch(e){FERR++;if(FERR===1)try{localStorage.setItem("golf-last-err",`b${BUILD} ${COURSE&&COURSE.id} h${HI} ${phase}: ${e&&e.message} @ ${(e&&e.stack||"").split("\n").slice(0,3).join(" | ")}`.slice(0,600));}catch(_){}
     if(FERR===20)crashCard(e);}}
+
+/* ---------------- highlights: a rolling recording of the current shot, a GIF clip and a scorecard image to share ---------------- */
+const CLIP={fr:[],w:180,t:0,worthy:false,label:""};
+function clipReset(){CLIP.fr=[];CLIP.t=0;CLIP.worthy=false;}
+function clipFrame(dt){
+  const rec=phase==="flight"||phase==="roll"||phase==="tap"||(phase==="holed"&&sinkT<2.4);if(!rec||!cv.width)return;
+  CLIP.t+=dt;if(CLIP.t<1/12)return;CLIP.t=0;
+  const h=Math.round(CLIP.w*cv.height/cv.width);const c=CLIP.fr.length>=96?CLIP.fr.shift():document.createElement("canvas");
+  c.width=CLIP.w;c.height=h;const g=c.getContext("2d");g.imageSmoothingEnabled=true;g.drawImage(cv,0,0,CLIP.w,h);CLIP.fr.push(c);}
+function gifLZW(px,out){const minCode=8,clear=256,eoi=257;let size=9,next=258,dict=new Map(),cur=0,nb=0;const buf=[];
+  const emit=c=>{cur|=c<<nb;nb+=size;while(nb>=8){buf.push(cur&255);cur>>>=8;nb-=8;}};
+  out.push(minCode);emit(clear);let pre=px[0];
+  for(let i=1;i<px.length;i++){const k=px[i],key=(pre<<8)|k,v=dict.get(key);if(v!==undefined){pre=v;continue;}
+    emit(pre);if(next===4096){emit(clear);dict=new Map();size=9;next=258;}else{if(next>=(1<<size))size++;dict.set(key,next++);}pre=k;}
+  emit(pre);emit(eoi);if(nb>0)buf.push(cur&255);
+  for(let i=0;i<buf.length;i+=255){const n=Math.min(255,buf.length-i);out.push(n);for(let j=0;j<n;j++)out.push(buf[i+j]);}out.push(0);}
+function gifEncode(imgs,w,h,delay){const out=[],B=v=>out.push(v&255),W16=v=>{B(v);B(v>>8);};
+  for(const c of "GIF89a")B(c.charCodeAt(0));W16(w);W16(h);B(0xF7);B(0);B(0);
+  for(let r=0;r<6;r++)for(let g=0;g<7;g++)for(let b=0;b<6;b++){B(r*51);B(Math.round(g*42.5));B(b*51);}for(let i=252;i<256;i++){B(0);B(0);B(0);}
+  B(0x21);B(0xFF);B(11);for(const c of "NETSCAPE2.0")B(c.charCodeAt(0));B(3);B(1);W16(0);B(0);
+  const lut=new Uint8Array(32768);for(let i=0;i<32768;i++){const r=(i>>10)<<3,g=((i>>5)&31)<<3,b=(i&31)<<3;lut[i]=Math.min(5,Math.round(r/51))*42+Math.min(6,Math.round(g/42.5))*6+Math.min(5,Math.round(b/51));}
+  imgs.forEach((d,fi)=>{B(0x21);B(0xF9);B(4);B(0);W16(fi===imgs.length-1?220:delay);B(0);B(0);B(0x2C);W16(0);W16(0);W16(w);W16(h);B(0);
+    const px=new Uint8Array(w*h);for(let i=0,j=0;i<px.length;i++,j+=4)px[i]=lut[((d[j]>>3)<<10)|((d[j+1]>>3)<<5)|(d[j+2]>>3)];gifLZW(px,out);});
+  B(0x3B);return new Uint8Array(out);}
+async function shareBlob(blob,name,text){
+  try{const f=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text});return;}}catch(e){if(e&&e.name==="AbortError")return;}
+  const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast("Saved to your downloads");}
+function makeClipGif(){const F=CLIP.fr.slice(-90);if(F.length<6)return null;const w=F[0].width,h=F[0].height,bar=22,c=document.createElement("canvas");c.width=w;c.height=h+bar;const g=c.getContext("2d");
+  const imgs=F.map(f=>{g.drawImage(f,0,0);g.fillStyle="#1f2638";g.fillRect(0,h,w,bar);g.fillStyle="#f5cf4a";g.font="800 11px system-ui";g.textAlign="center";g.textBaseline="middle";g.fillText(CLIP.label,w/2,h+bar/2);return g.getImageData(0,0,w,h+bar).data;});
+  return new Blob([gifEncode(imgs,w,h+bar,8)],{type:"image/gif"});}
+function clipBtnHtml(){return CLIP.worthy&&CLIP.fr.length>=6?`<button class="mbtn" id="shClip" style="margin:0 0 8px;border-color:var(--gold)"><b>📤 Share clip</b><span>${esc(CLIP.label)} as a GIF</span></button>`:"";}
+function wireClip(){setTimeout(()=>{const b=$("shClip");if(b)b.onclick=()=>{ac();b.disabled=true;b.querySelector("span").textContent="Making your clip…";
+  setTimeout(()=>{try{const bl=makeClipGif();if(bl)shareBlob(bl,"golf-classic-highlight.gif",`⛳ ${CLIP.label} in Golf Classic!`);}catch(e){toast("Couldn't make the clip");}b.disabled=false;b.querySelector("span").textContent=CLIP.label+" as a GIF";},30);};},0);}
+// scorecard picture: course, tees, every hole and the total, with your golfer
+function makeScorecard(){const n=HOLES.length,cols=Math.min(9,n),rowsN=Math.ceil(n/9),W2=720,cw=64,x0=(W2-cols*cw-90)/2+90,H2=300+rowsN*150+60;
+  const c=document.createElement("canvas");c.width=W2;c.height=H2;const g=c.getContext("2d");
+  g.fillStyle="#1f2638";g.fillRect(0,0,W2,H2);g.fillStyle="#2a3350";g.fillRect(0,0,W2,92);
+  g.fillStyle="#f5cf4a";g.font="900 34px system-ui";g.textAlign="left";g.textBaseline="middle";g.fillText("⛳ Golf Classic",28,48);
+  const t=scoreTable(),tot=t.ts,d=t.d;g.textAlign="right";g.font="900 44px system-ui";g.fillStyle=d<0?"#ff6a5a":d===0?"#ffffff":"#8fb3ff";g.fillText(`${tot}`,W2-150,48);
+  g.font="800 26px system-ui";g.fillText(d===0?"E":(d>0?"+":"")+d,W2-28,48);
+  g.textAlign="left";g.fillStyle="#fff";g.font="800 24px system-ui";g.fillText(`${COURSE.icon} ${COURSE.name}${RLEN==="back"?" · back 9":RLEN==="18"?" · 18 holes":""}`,28,126);
+  g.fillStyle="#aab1c4";g.font="600 18px system-ui";g.fillText(`${esc(PF.name||"Player")} · ${MODE==="tour"&&TIER?TIER.name:MODE==="weekly"?"Weekly":MODE==="challenge"?"Challenge":"Practice"} · ${TEES[TEE].name} tees · ${new Date().toLocaleDateString("en-GB")}`,28,156);
+  for(let r=0;r<rowsN;r++){const y0=190+r*150;g.fillStyle="#2a3350";g.fillRect(20,y0,W2-40,128);
+    g.fillStyle="#8f98ae";g.font="700 16px system-ui";g.textAlign="left";["Hole","Par","Score"].forEach((l,k)=>g.fillText(l,32,y0+24+k*40));
+    for(let k=0;k<cols;k++){const i=r*9+k;if(i>=n)break;const cx=x0+k*cw+cw/2,sc=scores[i],par=HOLES[i].par;g.textAlign="center";
+      g.fillStyle="#aab1c4";g.font="700 18px system-ui";g.fillText(String(holeNo(i)),cx,y0+24);g.fillText(String(par),cx,y0+64);
+      if(sc!=null){const df=sc-par;g.lineWidth=3;g.strokeStyle=df<=-2?"#f5cf4a":df===-1?"#ff6a5a":df===1?"#8fb3ff":df>=2?"#5f7fd6":"transparent";
+        if(df<0){g.beginPath();g.arc(cx,y0+104,17,0,7);g.stroke();if(df<=-2){g.beginPath();g.arc(cx,y0+104,22,0,7);g.stroke();}}else if(df>0){g.strokeRect(cx-16,y0+88,32,32);if(df>=2)g.strokeRect(cx-21,y0+83,42,42);}
+        g.fillStyle="#fff";g.font="900 22px system-ui";g.fillText(String(sc),cx,y0+105);}else{g.fillStyle="#5b6378";g.fillText("-",cx,y0+105);}}}
+  try{const LK={...PF.look},F=gsprSet(LK,null),fr=d<0?"jump4":d===0?"tip4":"pump2";g.imageSmoothingEnabled=false;g.drawImage(F[fr].c,W2-150,H2-150,120,120);}catch(e){}
+  g.fillStyle="#5b6378";g.font="600 15px system-ui";g.textAlign="left";g.fillText("Play free: "+location.host+location.pathname.replace(/index\.html$/,""),28,H2-24);
+  return new Promise(res=>c.toBlob(res,"image/png"));}
+function cardBtnHtml(){return `<button class="mbtn" id="shCard" style="margin:0 0 8px"><b>📤 Share scorecard</b><span>A picture of your card for WhatsApp</span></button>`;}
+function wireCard(){setTimeout(()=>{const b=$("shCard");if(b)b.onclick=async()=>{ac();const bl=await makeScorecard();if(bl){const t=scoreTable();shareBlob(bl,"golf-classic-scorecard.png",`⛳ ${t.ts} (${t.d===0?"E":(t.d>0?"+":"")+t.d}) at ${COURSE.name} in Golf Classic`);}};},0);}
 function crashCard(e){const msg=(localStorage.getItem("golf-last-err")||String(e)).slice(0,400);
   openCard("😬 Something went wrong","The game hit an error drawing this hole",`<p style="font-size:13px;color:#c3c9da">Send a screenshot of this to whoever shared the game so it can be fixed.</p><pre style="white-space:pre-wrap;font-size:11px;background:#1d2438;border-radius:10px;padding:8px;color:#ffb3a8;-webkit-user-select:text;user-select:text">${esc(msg)}</pre>
    <button class="mbtn" id="crHole"><b>🔄 Restart this hole</b></button><button class="mbtn" id="crMenu" style="margin-top:6px"><b>Back to menu</b><span>Ends this round</span></button>`,null,null);
