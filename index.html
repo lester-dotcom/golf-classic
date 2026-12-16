@@ -76,6 +76,12 @@ button{font-family:inherit;cursor:pointer}
 .sball{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d9dde3 70%,#b7bcc6);border:2px solid #222;display:flex;align-items:center;justify-content:center;color:#e8523f;font-size:15px;font-weight:900;margin-bottom:2px}
 #spinMenu{position:fixed;right:14px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:6;background:#1f2638;border:2px solid #3b4563;border-radius:16px;padding:6px;display:none;flex-direction:column;gap:4px;width:200px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
 #spinMenu.on{display:flex}
+#spinMenu .b2{position:relative;width:176px;height:176px;margin:4px auto 2px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff,#e3e6ec 62%,#b7bcc6);border:3px solid #111;box-shadow:inset -8px -10px 18px rgba(0,0,0,.18)}
+#spinMenu .b2 button{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;padding:0;border-radius:50%;background:rgba(40,48,70,.18);border:2px solid rgba(40,48,70,.35);display:block}
+#spinMenu .b2 button.on{background:#e8523f;border-color:#7a1d12;box-shadow:0 0 0 3px rgba(232,82,63,.35)}
+#spinMenu .b2 i{position:absolute;pointer-events:none;opacity:.8;font-style:normal;font-size:10px;font-weight:800;color:#5b6378;letter-spacing:.3px}
+#spinMenu .sp2t{text-align:center;padding:2px 4px 4px}#spinMenu .sp2t b{font-size:14px;display:block}#spinMenu .sp2t span{font-size:11px;color:#aab1c4}
+.sball{position:relative}.sball .sdot{position:absolute;width:9px;height:9px;border-radius:50%;background:#e8523f;border:1.5px solid #7a1d12;margin:-4.5px 0 0 -4.5px}
 #spinMenu button{display:flex;align-items:center;gap:10px;background:#2d3550;border:2px solid transparent;color:#fff;border-radius:11px;padding:7px 9px;text-align:left}
 #spinMenu button.on{border-color:var(--gold)}#spinMenu b{font-size:14px}#spinMenu span{font-size:11px;color:#aab1c4;display:block}
 #spinMenu .ar{width:24px;font-size:16px;color:#e8523f;font-weight:900;text-align:center}
@@ -128,7 +134,7 @@ button{font-family:inherit;cursor:pointer}
 </div>
 <canvas id="c"></canvas>
 <button id="tapBtn">👆 Tap in</button><button id="birds">🦅 Bird’s-eye</button>
-<button id="spinBtn"><span class="sball"><span id="sArrow"></span></span><span id="sLab">Spin</span></button>
+<button id="spinBtn"><span class="sball"><span id="sArrow" class="sdot"></span></span><span id="sLab">Spin</span></button>
 <div id="spinMenu"></div>
 <button id="replay"><b>Replay shot</b><span>same lie &amp; wind</span></button>
 <div id="toast"></div>
@@ -724,7 +730,7 @@ function setCourse(id,early){
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c,true);}
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=43;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=44;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -915,7 +921,8 @@ const SKILLS=[
  ["putting","Putting","The putt line wobbles less and moves slower"],
  ["recovery","Recovery","Hit further and straighter out of light and deep rough"],
  ["bunker","Bunker play","More distance and control from sand (78y max at level 0)"],
- ["touch","Touch","Part swings and chips land closer to the carry number"]];
+ ["touch","Touch","Part swings and chips land closer to the carry number"],
+ ["shaping","Shot shaping","Draws and fades bend further and come off more reliably"]];
 const GEAR=[
  ["driver","Driver",["Stock Driver","Tour Driver","Pro Driver","Legend Driver","Elite Driver","Icon Driver"],"+6y driver carry, 5% straighter, more spin effect per tier"],
  ["irons","Woods & Irons",["Stock Irons","Tour Irons","Pro Irons","Legend Irons","Elite Irons","Icon Irons"],"+2% distance off the deck, more spin effect per tier"],
@@ -973,7 +980,7 @@ function addXP(n){n=Math.round(n);PF.xp+=n;let ups=0;while(PF.xp>=xpNeed(PF.leve
 const ACH=[
  ["birdie","Birdie!","Make your first birdie",25,10],["eagle","Eagle Eye","Make an eagle or better",75,25],["hio","Ace!","Make a hole in one",250,60],
  ["chipin","Chip In","Hole out from off the green",40,15],["lag","Long Range","Hole a putt from 30 ft or more",40,15],["bomb","Monster Drive","Hit a drive of 265y or more",40,15],
- ["zip","Zip It","Spin the ball back on the green",25,10],["sandy","Sandy","Get down in 2 from a bunker",30,10],["fish","Fish Food","Find the water 10 times",5,5],
+ ["zip","Zip It","Spin the ball back on the green",25,10],["bender","Bend It","Land a big draw or big fade on the green",40,15],["sandy","Sandy","Get down in 2 from a bunker",30,10],["fish","Fish Food","Find the water 10 times",5,5],
  ["fairways","Fairway Finder","Hit every fairway in a full round",50,20],["nothree","Steady Hands","Full round without a three-putt",50,20],["underpar","Red Numbers","Finish a full round under par",75,30],
  ["whiteunder","Pro Material","Full round under par from the white tees",200,60],["win1","Club Champion","Win a Monthly Medal",50,20],["win2","Open Winner","Win an Open",120,40],
  ["win3","Champion of Champions","Win a Championship",400,100],["tourist","Globetrotter","Finish a full round on every course",150,50],["lvl5","Rising Star","Reach level 5",50,0],
@@ -996,7 +1003,12 @@ function errMul(l,power,cl){
 }
 const spinGroup=cl=>cl.n==="Driver"?"driver":/Wedge/.test(cl.n)?"wedges":"irons";
 const SPINNAME={"2":"Top 2","1":"Top 1","0":"Normal","-1":"Back 1","-2":"Back 2"};
-let spinSel=0,WPH=0;
+// shot shape: negative = draw (right to left), positive = fade (left to right). The ball still lands where you aim.
+const SHAPENAME={"-2":"Big draw","-1":"Draw","0":"","1":"Fade","2":"Big fade"},SHAPESHORT={"-2":"Draw+","-1":"Draw","1":"Fade","2":"Fade+"};
+const shotName=(sp,sh)=>[sp?SPINNAME[sp]:"",sh?SHAPENAME[sh]:""].filter(Boolean).join(" · ");
+// how far the ball bows off the straight line, in yards, for a shape at this carry (Shot shaping skill and better clubs bend it more)
+function shapeBow(sh,carry,cl){if(!sh||carry<25)return 0;return sh*0.06*carry*(0.8+0.06*SK("shaping")+0.05*GR(spinGroup(cl)))*Math.min(1,(carry-25)/40);}
+let spinSel=0,shapeSel=0,WPH=0;
 const LOOKS={shirt:["#e8523f","#3b6fd8","#f5cf4a","#7dde6a","#c77dff","#ffffff","#ff9f40","#1f2638"],cap:["#1f2638","#ffffff","#e8523f","#3b6fd8","#f5cf4a","#2e7d32"],pants:["#2b3550","#e9e2cf","#5a5f6b","#7a1f16"]};
 if(!PF.look)PF.look={shirt:"#e8523f",cap:"#1f2638",pants:"#2b3550"};
 
@@ -1096,6 +1108,8 @@ function takeShot(a){
     GF={x:ball.x,y:ball.y,ang:a.ang,t:0,power:a.power,putt:true};shotDir={x:Math.cos(a.ang),y:Math.sin(a.ang)};ghStart();sfx("putt");updateHUD();return;
   }
   const cl=a.club||pickClub(a.carry);let em=errMul(lie,a.power,cl);if(a.pro==="perfect")em*=0.6;
+  // shaping costs a little control: big draws and fades miss more, the Shot shaping skill claws it back
+  const shp=shapeSel+(a.curveAdd||0),shN=Math.abs(shapeSel);em*=1+0.3*shN*clamp(1-0.06*SK("shaping"),0.4,1);
   if(a.power>0.93){em*=1.9;}  // going flat out costs control
   // spin: + = topspin (lower, runs), - = backspin (higher, stops). Better clubs amplify it.
   const e=spinSel*(1+0.3*GR(spinGroup(cl)))*BL().spin;
@@ -1104,13 +1118,15 @@ function takeShot(a){
   if(HOLE.elev){const base=carry;for(let k=0;k<3;k++){const lx=ball.x+Math.cos(ang)*carry,ly=ball.y+Math.sin(ang)*carry;carry=clamp(base+(elevAt(ball.x,ball.y)-elevAt(lx,ly))*ELEV_K,base*0.6,base*1.4);}}
   const dx=Math.cos(ang)*carry,dy=Math.sin(ang)*carry,wk=WIND.mph/220*carry*(0.7+cl.apex*2.2)*clamp(1-0.08*e,0.7,1.4),wx=Math.cos(WIND.ang)*wk,wy=Math.sin(WIND.ang)*wk;
   const ignore=HOLE.trees.filter(t=>(ball.x-t.x)**2+(ball.y-t.y)**2<(t.r+1)**2);
-  F={sx:ball.x,sy:ball.y,dx,dy,wx,wy,carry,T:(0.9+carry/115)*cl.T*clamp(1-0.04*e,0.85,1.15)*(TH.lowG?1.7:1)*0.76,t:0,apex:(carry*cl.apex+1.2)*clamp(1-0.12*e,0.55,1.6)*(TH.lowG?2:1),ignore,aimAng:a.ang,club:cl,spin:e,spinSel};
-  spinSel=0;updSpinBtn();
+  let bow=shapeBow(shp,carry,cl);if(shN)bow*=1+(Math.random()-.5)*0.5*shN*clamp(1-0.07*SK("shaping"),0.3,1);
+  const bx=-Math.sin(ang)*bow,by=Math.cos(ang)*bow;
+  F={sx:ball.x,sy:ball.y,dx,dy,wx,wy,bx,by,shape:shp,shapeSel,carry,T:(0.9+carry/115)*cl.T*clamp(1-0.04*e,0.85,1.15)*(TH.lowG?1.7:1)*0.76,t:0,apex:(carry*cl.apex+1.2)*clamp(1-0.12*e,0.55,1.6)*(TH.lowG?2:1),ignore,aimAng:a.ang,club:cl,spin:e,spinSel};
+  spinSel=0;shapeSel=0;updSpinBtn();
   GF={x:snap.x,y:snap.y,ang:a.ang,t:0,power:a.power,putt:false};shotDir={x:Math.cos(ang),y:Math.sin(ang)};ghStart([F.sx+F.dx+F.wx,F.sy+F.dy+F.wy],F.apex);phase="flight";sfx("hit",a.power);updateHUD();
 }
 function updFlight(dt){
   F.t+=dt;const s=Math.min(1,F.t/F.T);
-  ball.x=F.sx+F.dx*s+F.wx*s*s;ball.y=F.sy+F.dy*s+F.wy*s*s;ball.h=4*F.apex*s*(1-s);
+  const bw=4*s*(1-s);ball.x=F.sx+F.dx*s+F.wx*s*s+(F.bx||0)*bw;ball.y=F.sy+F.dy*s+F.wy*s*s+(F.by||0)*bw;ball.h=4*F.apex*s*(1-s);
   if(!LC&&!TUT&&s>0.35&&s<0.9&&CAMM!=="off"&&F.carry>70&&MODE!=="intro"&&!(MODE==="mini"&&MG&&MG.type==="putt"))startLC();
   trail.push({x:ball.x,y:ball.y,h:ball.h});if(trail.length>45)trail.shift();
   for(const t of HOLE.trees){
@@ -1129,13 +1145,14 @@ function treeHit(t){
 function land(){
   const s=surfaceAt(ball.x,ball.y);
   const tot=Math.hypot(ball.x-F.sx,ball.y-F.sy),c=Math.cos(F.aimAng),sn=Math.sin(F.aimAng),lat=c*F.wy-sn*F.wx;
-  if(F.carry>30)toast(`${F.club.n}${F.spinSel?" · "+SPINNAME[F.spinSel]:""} · `+(Math.abs(lat)>=1?`${Math.round(tot)}y · wind ${Math.round(Math.abs(lat))}y ${lat>0?"left":"right"}`:`${Math.round(tot)}y`));
+  if(F.carry>30)toast(`${F.club.n}${shotName(F.spinSel,F.shapeSel)?" · "+shotName(F.spinSel,F.shapeSel):""} · `+(Math.abs(lat)>=1?`${Math.round(tot)}y · wind ${Math.round(Math.abs(lat))}y ${lat>0?"left":"right"}`:`${Math.round(tot)}y`));
   if(s==="water"||s==="ob")return penalty(s);
+  if(s==="green"&&Math.abs(F.shapeSel||0)===2&&F.carry>80)ach("bender");
   const pdx=ball.x-HOLE.pin.x,pdy=ball.y-HOLE.pin.y;if(pdx*pdx+pdy*pdy<(CUPR*1.3)**2)return holed();
-  let vx=F.dx+2*F.wx,vy=F.dy+2*F.wy;const l=Math.hypot(vx,vy)||1;
+  let vx=F.dx+2*F.wx-2.4*(F.bx||0),vy=F.dy+2*F.wy-2.4*(F.by||0);const l=Math.hypot(vx,vy)||1;
   // total run-out after landing (bounces + roll), then solve for the forward speed that covers it
   const cl=F.club;
-  const ee2=F.spin*(({rough:.5,deep:.3,sand:0,pot:0})[s]??1);
+  const ee2=(F.spin-0.4*(F.shape||0))*(({rough:.5,deep:.3,sand:0,pot:0})[s]??1);
   const kM=clamp(cl.k*(ee2>0?1+0.04*ee2:1+0.08*ee2),0.3,1.2),P0=BOUNCE[s]||BOUNCE.rough,P={e:P0.e,k:Math.min(.95,P0.k*kM),h:P0.h};
   let D=F.carry*(ROLLF[s]||0)*COND[WX.cond].roll*cl.roll*(TH.firm&&s!=="sand"&&s!=="pot"?1.6:1)*(ee2>=0?1+0.6*ee2:1+0.45*ee2);if(D>0)D*=(GND==="firm"?1.35:GND==="soft"?0.6:1)*BL().roll;D=Math.min(D,F.carry*(s==="ice"?0.5:TH.firm?0.33:0.25)*(GND==="firm"?1.3:1));if(spinGroup(cl)!=="wedges")D=Math.max(D,F.carry*0.012);if(TH.lowG)D*=1.35;
   if(D<0&&s!=="sand"&&s!=="pot"){ // backspin bites and zips the ball back towards you
@@ -1320,14 +1337,14 @@ function computeAim(){
 }
 // would this shot clip a tree if it flew exactly as aimed (no random error)? Same flight maths as takeShot.
 function treePredict(a,off){
-  const cl=a.club,e=spinSel*(1+0.3*GR(spinGroup(cl)))*BL().spin,ang=a.ang+(off||0);let carry=a.carry;
+  const cl=a.club,e=spinSel*(1+0.3*GR(spinGroup(cl)))*BL().spin,ang=a.ang+(off||0);let carry=a.carry;const bow=shapeBow(shapeSel,carry,cl),bx=-Math.sin(ang)*bow,by=Math.cos(ang)*bow;
   if(HOLE.elev){const base=carry;for(let k=0;k<3;k++){const lx=ball.x+Math.cos(ang)*carry,ly=ball.y+Math.sin(ang)*carry;carry=clamp(base+(elevAt(ball.x,ball.y)-elevAt(lx,ly))*ELEV_K,base*0.6,base*1.4);}}
   const dx=Math.cos(ang)*carry,dy=Math.sin(ang)*carry,wk=WIND.mph/220*carry*(0.7+cl.apex*2.2)*clamp(1-0.08*e,0.7,1.4),wx=Math.cos(WIND.ang)*wk,wy=Math.sin(WIND.ang)*wk;
   const apex=(carry*cl.apex+1.2)*clamp(1-0.12*e,0.55,1.6)*(TH.lowG?2:1),sx=ball.x,sy=ball.y;
-  const ex=sx+dx+wx,ey=sy+dy+wy,mx=Math.min(sx,ex)-12,Mx=Math.max(sx,ex)+12,my=Math.min(sy,ey)-12,My=Math.max(sy,ey)+12;
+  const ex=sx+dx+wx,ey=sy+dy+wy,pad=12+Math.abs(bow),mx=Math.min(sx,ex)-pad,Mx=Math.max(sx,ex)+pad,my=Math.min(sy,ey)-pad,My=Math.max(sy,ey)+pad;
   const T=HOLE.trees.filter(t=>t.x>mx-t.r&&t.x<Mx+t.r&&t.y>my-t.r&&t.y<My+t.r&&(sx-t.x)**2+(sy-t.y)**2>=(t.r+1)**2);if(!T.length)return null;
   const N=Math.max(30,Math.ceil(carry/1.5));
-  for(let k=1;k<=N;k++){const s=k/N,x=sx+dx*s+wx*s*s,y=sy+dy*s+wy*s*s,h=4*apex*s*(1-s);
+  for(let k=1;k<=N;k++){const s=k/N,q=4*s*(1-s),x=sx+dx*s+wx*s*s+bx*q,y=sy+dy*s+wy*s*s+by*q,h=4*apex*s*(1-s);
     for(const t of T){const ddx=x-t.x,ddy=y-t.y;if(ddx*ddx+ddy*ddy<t.r*t.r&&h<t.h)return{x,y};}}
   return null;}
 cv.addEventListener("pointerdown",e=>{ac();if(phase==="timing"){resolveTiming();return;}if(LC&&LC.end==null){LC.end=LC.t-0.4;return;}if(phase!=="aim"||drag||cardOpen||(TUT&&TUT.block))return;
@@ -1355,10 +1372,10 @@ function resolveTiming(late){
   if(!TM)return;const o=late?1:tmPos(),ao=Math.abs(o),a={...TM.a};let txt,col;
   const sd=o<0?"pull":"push",dir=Math.sign(o)||1;
   if(ao<=TM.z){a.pro="perfect";txt=ao<TM.z*0.35?"Pure strike!":"Good contact";col="#6dff6a";}
-  else if(ao<=TM.amb){const e=(ao-TM.z)/(TM.amb-TM.z);a.ang=TM.a.ang-(1+3*e)*Math.PI/180*dir;a.carry=TM.a.carry*(1-0.04*e);txt=`Slight ${sd}`;col="#ffc24a";}
+  else if(ao<=TM.amb){const e=(ao-TM.z)/(TM.amb-TM.z);a.curveAdd=dir*(0.4+0.6*e);a.ang=TM.a.ang-(1+3*e)*Math.PI/180*dir;a.carry=TM.a.carry*(1-0.04*e);txt=`Slight ${sd}`;col="#ffc24a";}
   else{const e=(ao-TM.amb)/(1-TM.amb);
     if(late||e>0.72){a.ang=TM.a.ang-(4+6*Math.random())*Math.PI/180*dir;a.carry=TM.a.carry*(0.3+0.12*Math.random());txt=late?"Too slow! Duffed it":"Duffed it!";col="#ff6a5a";}
-    else{a.ang=TM.a.ang-(6+9*Math.pow(e/0.72,1.1))*Math.PI/180*dir;a.carry=TM.a.carry*(1-0.12-0.2*(e/0.72));txt=`Big ${sd}!`;col="#ff6a5a";}}
+    else{a.curveAdd=dir*1.4;a.ang=TM.a.ang-(6+9*Math.pow(e/0.72,1.1))*Math.PI/180*dir;a.carry=TM.a.carry*(1-0.12-0.2*(e/0.72));txt=`Big ${sd}!`;col="#ff6a5a";}}
   TMF={o,z:TM.z,amb:TM.amb,t:0,txt:txt.trim(),col};TM=null;phase="aim";takeShot(a);
 }
 function drawTiming(){
@@ -1383,7 +1400,8 @@ function canTap(){return phase==="aim"&&isPutt()&&!cardOpen&&!drag&&MODE!=="mini
 function updTapBtn(){const b=$("tapBtn"),on=canTap();if((b.style.display!=="none")!==on)b.style.display=on?"block":"none";}
 function tapIn(){if(!canTap())return;ac();CU=null;snap={x:ball.x,y:ball.y,lie,strokes};strokes++;hideReplay();trail=[];lastPutt=true;if(HS)HS.putts++;shotStartD=Math.hypot(HOLE.pin.x-ball.x,HOLE.pin.y-ball.y);
   ghStart();TAP={x:ball.x,y:ball.y,t:0};shotDir={x:(HOLE.pin.x-ball.x)/(shotStartD||1),y:(HOLE.pin.y-ball.y)/(shotStartD||1)};phase="tap";sfx("putt");updateHUD();updTapBtn();}
-function updSpinBtn(){const o=SPINOPT.find(x=>x[0]===spinSel);$("sArrow").textContent=o[1];$("sLab").textContent=spinSel?o[2]:"Spin";$("spinBtn").classList.toggle("set",!!spinSel);
+function updSpinBtn(){const d=$("sArrow");d.style.left=(50+shapeSel*17)+"%";d.style.top=(50-spinSel*17)+"%";
+  $("sLab").textContent=spinSel||shapeSel?[spinSel?SPINNAME[spinSel].replace(" ",""):"",shapeSel?SHAPESHORT[shapeSel]:""].filter(Boolean).join(" "):"Spin";$("spinBtn").classList.toggle("set",!!(spinSel||shapeSel));
   $("spinBtn").style.display=(phase==="aim"&&!isPutt()&&!cardOpen)?"flex":"none";if($("spinBtn").style.display==="none")$("spinMenu").classList.remove("on");}
 let CAMM="mix";try{CAMM=localStorage.getItem("golf-classic-landcam")||"mix";}catch(e){}
 const CAMN={off:"Off",side:"Side",rev:"Reverse",mix:"Mix"},CAMO=["mix","side","rev","off"];
@@ -1394,8 +1412,11 @@ $("camBtn").addEventListener("pointerdown",e=>e.stopPropagation());updCamBtn();
 $("tapBtn").addEventListener("click",e=>{e.stopPropagation();tapIn();});
 $("tapBtn").addEventListener("pointerdown",e=>e.stopPropagation());
 $("spinBtn").addEventListener("click",()=>{const m=$("spinMenu");if(m.classList.contains("on")){m.classList.remove("on");return;}
-  m.innerHTML=SPINOPT.map(o=>`<button data-s="${o[0]}" class="${o[0]===spinSel?"on":""}"><span class="ar">${o[1]}</span><div><b>${o[2]}</b><span>${o[3]}</span></div></button>`).join("");
-  m.querySelectorAll("button").forEach(b=>b.onclick=()=>{spinSel=+b.dataset.s;m.classList.remove("on");updSpinBtn();});m.classList.add("on");});
+  // tap where to strike the ball: high = topspin, low = backspin, left = draw, right = fade
+  let dots="";for(let r=2;r>=-2;r--)for(let c=-2;c<=2;c++){if(Math.abs(r)===2&&Math.abs(c)===2)continue;dots+=`<button data-s="${r}" data-c="${c}" class="${r===spinSel&&c===shapeSel?"on":""}" style="left:${50+c*19}%;top:${50-r*19}%"></button>`;}
+  const nm=shotName(spinSel,shapeSel)||"Normal";
+  m.innerHTML=`<div class="sp2t"><b>${nm}</b><span>Tap where to strike the ball</span></div><div class="b2">${dots}<i style="left:50%;top:3px;transform:translateX(-50%)">TOP</i><i style="left:50%;bottom:3px;transform:translateX(-50%)">BACK</i><i style="left:5px;top:50%;transform:translateY(-50%)">DRAW</i><i style="right:5px;top:50%;transform:translateY(-50%)">FADE</i></div><div class="sp2t"><span>Draw curves right to left and runs on. Fade curves left to right and stops quicker. Either way it lands where you aim.</span></div>`;
+  m.querySelectorAll(".b2 button").forEach(b=>b.onclick=()=>{spinSel=+b.dataset.s;shapeSel=+b.dataset.c;m.classList.remove("on");updSpinBtn();});m.classList.add("on");});
 
 /* ---------------- HUD ---------------- */
 let toastT=null;
@@ -2161,12 +2182,17 @@ function drawAim(){
     if(a.tree){const tx=SX(a.tree.x),ty=SY(a.tree.y),pu=0.6+0.4*Math.sin(time*9);
       ctx.setLineDash([5,6]);ctx.lineWidth=2.5;ctx.strokeStyle="rgba(255,74,58,.75)";ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(tx,ty);ctx.stroke();ctx.setLineDash([]);
       ctx.lineWidth=4;ctx.strokeStyle=`rgba(255,74,58,${pu})`;ctx.beginPath();ctx.moveTo(tx-8,ty-8);ctx.lineTo(tx+8,ty+8);ctx.moveTo(tx+8,ty-8);ctx.lineTo(tx-8,ty+8);ctx.stroke();}
-    ctx.lineCap="round";ctx.lineWidth=7;ctx.strokeStyle="rgba(30,30,30,.45)";ctx.beginPath();ctx.moveTo(sx0,sy0);ctx.lineTo(ex,ey);ctx.stroke();
-    ctx.lineWidth=4;ctx.strokeStyle=tc;ctx.stroke();
-    const hx2=-uy2,hy2=ux2;ctx.fillStyle=tc;ctx.strokeStyle="rgba(30,30,30,.45)";ctx.lineWidth=2;ctx.beginPath();
-    ctx.moveTo(ex+ux2*12,ey+uy2*12);ctx.lineTo(ex+hx2*8,ey+hy2*8);ctx.lineTo(ex-hx2*8,ey-hy2*8);ctx.closePath();ctx.stroke();ctx.fill();
+    // with a draw or fade the arrow bows out and curls back onto the line, showing the route but not the landing spot
+    const bowPx=shapeSel?shapeSel*(10+8*Math.abs(shapeSel))*(0.5+a.power*0.5):0,nx2=uy2,ny2=-ux2,AP=[];
+    for(let k=0;k<=16;k++){const u=k/16,o=bowPx*Math.sin(Math.PI*u)*(1-0.35*u);AP.push([sx0+(ex-sx0)*u+nx2*o,sy0+(ey-sy0)*u+ny2*o]);}
+    const pth=()=>{ctx.beginPath();AP.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));};
+    ctx.lineCap="round";ctx.lineJoin="round";ctx.lineWidth=7;ctx.strokeStyle="rgba(30,30,30,.45)";pth();ctx.stroke();
+    ctx.lineWidth=4;ctx.strokeStyle=tc;pth();ctx.stroke();
+    const p1=AP[16],p0=AP[14],tdx=p1[0]-p0[0],tdy=p1[1]-p0[1],tl=Math.hypot(tdx,tdy)||1,tux=tdx/tl,tuy=tdy/tl,hx2=-tuy,hy2=tux;
+    ctx.fillStyle=tc;ctx.strokeStyle="rgba(30,30,30,.45)";ctx.lineWidth=2;ctx.beginPath();
+    ctx.moveTo(p1[0]+tux*12,p1[1]+tuy*12);ctx.lineTo(p1[0]+hx2*8,p1[1]+hy2*8);ctx.lineTo(p1[0]-hx2*8,p1[1]-hy2*8);ctx.closePath();ctx.stroke();ctx.fill();
     // club, carry and pin distance live in a fixed panel at the top, never under your finger
-    shotPanel(`${a.club.n}${spinSel?" · "+SPINNAME[spinSel]:""} · Carry ${Math.round(a.carry)}y`,a.tree?"🌲 That line hits a tree":a.near?"🌲 Tight to the trees: a small miss could clip them":pinTxt+(a.power>0.93?" · ⚠ full power":""),a.tree?"#ff7a6a":a.near?"#ffc35a":null);
+    shotPanel(`${a.club.n}${shotName(spinSel,shapeSel)?" · "+shotName(spinSel,shapeSel):""} · Carry ${Math.round(a.carry)}y`,a.tree?"🌲 That line hits a tree":a.near?"🌲 Tight to the trees: a small miss could clip them":pinTxt+(a.power>0.93?" · ⚠ full power":""),a.tree?"#ff7a6a":a.near?"#ffc35a":null);
   }
 }
 function drawSplash(){
@@ -3200,7 +3226,7 @@ function tutText(k){
     birds:["See the whole hole","Tap <b>🦅 Bird's-eye</b> (bottom right) to see the full hole and plan your next shot.",null,true],
     back:["Back to the ball","That's the whole hole. Tap <b>⛳ Back to ball</b> to return.",null,true],
     spin:["Add some spin","Tap the <b>spin ball</b> (bottom right). Spin changes how the ball flies and how quickly it stops.",null,true],
-    spinPick:["Pick backspin","Choose <b>Back 1</b>. The ball flies higher and stops quicker, ideal when you're hitting into a green.",null,true],
+    spinPick:["Pick backspin","Tap the spot just <b>below the middle</b> of the ball for <b>Back 1</b>. The ball flies higher and stops quicker, ideal when you're hitting into a green.",null,true],
     spinAgain:["Pick a spin","You picked Normal. Tap the spin ball again and choose <b>Back 1</b> this time.",null,true],
     approach:["Go for the green",`${d}y left. Drag back, aim at the flag and let go. Your spin is used on this shot only.`,null,false],
     again:["Keep going",(lie==="sand"||lie==="pot"?"You're in a bunker, so the ball won't go as far. Pull a bit harder. ":"Not on the green yet. ")+`${d}y to go: drag back and hit towards the flag.`,null,false],
@@ -3230,7 +3256,7 @@ function startTutorial(){RSEED=null;GND="normal";RBALL="std";
   TUT={prev:COURSE.id,n:0,seen:{},k:null,block:true,lastPh:null,putted:false,birdsDone:false,spinDone:false};
   setCourse("parkland");
   MODE="tut";RW=[];scores=[];firstHole=0;TIER=null;FIELD=[];CH=null;PP=null;MG=null;REPS=0;RXP=0;RUPS=0;
-  RS={fw:[0,0],gir:[0,0],putts:0,drives:[],prox:[]};TEE="yellow";WX={cond:"sunny",wind:"calm"};spinSel=0;parts=[];
+  RS={fw:[0,0],gir:[0,0],putts:0,drives:[],prox:[]};TEE="yellow";WX={cond:"sunny",wind:"calm"};spinSel=0;shapeSel=0;parts=[];
   startHole(TUT_HOLE);
   WIND={mph:5,ang:Math.PI};RW[TUT_HOLE]={...WIND}; // a light breeze, so the wind readout has something to show
   updateHUD();updSpinBtn();TUT.lastPh=phase;tutSet("welcome");
