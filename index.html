@@ -82,6 +82,10 @@ button{font-family:inherit;cursor:pointer}
 .sball{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d9dde3 70%,#b7bcc6);border:2px solid #222;display:flex;align-items:center;justify-content:center;color:#e8523f;font-size:15px;font-weight:900;margin-bottom:2px}
 #spinMenu{position:fixed;right:14px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:6;background:#1f2638;border:2px solid #3b4563;border-radius:16px;padding:6px;display:none;flex-direction:column;gap:4px;width:200px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
 #spinMenu.on{display:flex}
+#shotMenu{position:fixed;right:14px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:6;background:#1f2638;border:2px solid #3b4563;border-radius:16px;padding:6px;display:none;flex-direction:column;gap:4px;width:250px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+#shotMenu.on{display:flex}#shotMenu .sp2t{text-align:center;padding:2px 4px 4px}#shotMenu .sp2t b{font-size:14px;display:block}
+#shotMenu button{display:flex;align-items:center;gap:10px;background:#2d3550;border:2px solid transparent;color:#fff;border-radius:11px;padding:7px 9px;text-align:left;width:100%}
+#shotMenu button.on{border-color:var(--gold)}#shotMenu button b{font-size:14px}#shotMenu button span{font-size:11px;color:#aab1c4;display:block;line-height:1.3}#shotMenu .ic{width:28px;font-size:20px;text-align:center;flex:none}
 #spinMenu .b2{position:relative;width:176px;height:176px;margin:4px auto 2px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff,#e3e6ec 62%,#b7bcc6);border:3px solid #111;box-shadow:inset -8px -10px 18px rgba(0,0,0,.18)}
 #spinMenu .b2 button{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;padding:0;border-radius:50%;background:rgba(40,48,70,.18);border:2px solid rgba(40,48,70,.35);display:block}
 #spinMenu .b2 button.on{background:#e8523f;border-color:#7a1d12;box-shadow:0 0 0 3px rgba(232,82,63,.35)}
@@ -141,7 +145,7 @@ button{font-family:inherit;cursor:pointer}
 <canvas id="c"></canvas>
 <button id="tapBtn">👆 Tap in</button><button id="birds">🦅 Bird’s-eye</button>
 <button id="spinBtn"><span class="sball"><span id="sArrow" class="sdot"></span></span><span id="sLab">Spin</span></button>
-<div id="spinMenu"></div><button id="shotBtn"><span class="si" id="shotIc">🏌️</span><span id="shotLab">Normal</span></button>
+<div id="spinMenu"></div><div id="shotMenu"></div><button id="shotBtn"><span class="si" id="shotIc">🏌️</span><span id="shotLab">Normal</span></button>
 <button id="replay"><b>Replay shot</b><span>same lie &amp; wind</span></button>
 <div id="toast"></div>
 <div id="call"></div><div id="recFlash"></div>
@@ -763,7 +767,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=57;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=58;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1055,7 +1059,12 @@ const shotName=(sp,sh,ty)=>[ty&&ty!=="normal"?SHOTT[ty].n:"",sp?SPINNAME[sp]:"",
 function shapeBow(sh,carry,cl){if(!sh||carry<25)return 0;return sh*0.06*carry*(0.8+0.06*SK("shaping")+0.05*GR(spinGroup(cl)))*Math.min(1,(carry-25)/40);}
 let spinSel=0,shapeSel=0,shotType="normal",WPH=0;
 // trouble shots: a punch keeps it low (under branches, not trunks) and runs; a flop goes high, short and stops dead
-const SHOTT={normal:{ic:"🏌️",n:"Normal"},punch:{ic:"⤵️",n:"Punch"},flop:{ic:"⤴️",n:"Flop"}};
+const SHOTT={normal:{ic:"🏌️",n:"Normal",d:"Full swing. The club is picked for the carry."},
+  chip:{ic:"↪️",n:"Chip",d:"Low and running with a 9, 8 or 7 iron, up to 25y carry. The longer the chip, the more it runs."},
+  punch:{ic:"⤵️",n:"Punch",d:"Low and running, slips under branches (not trunks)."},
+  flop:{ic:"⤴️",n:"Flop",d:"High and soft, up to 55y, stops quickly."}};
+// chips: club by carry, and how far each runs on the green for every yard it carries
+const CHIPMAX=25,chipClub=c=>CLUBS.find(k=>k.n===(c<10?"9 Iron":c<18?"8 Iron":"7 Iron")),CHIPRUN={"9 Iron":1,"8 Iron":1.5,"7 Iron":2};
 const underBranches=(F,t)=>F&&F.type==="punch"&&ball.h<t.h*0.4;
 const LOOKS={shirt:["#e8523f","#3b6fd8","#f5cf4a","#7dde6a","#c77dff","#ffffff","#ff9f40","#1f2638"],cap:["#1f2638","#ffffff","#e8523f","#3b6fd8","#f5cf4a","#2e7d32"],pants:["#2b3550","#e9e2cf","#5a5f6b","#7a1f16"]};
 if(!PF.look)PF.look={shirt:"#e8523f",cap:"#1f2638",pants:"#2b3550"};
@@ -1158,18 +1167,18 @@ function takeShot(a){
   const cl=a.club||pickClub(a.carry);let em=errMul(lie,a.power,cl);if(a.pro==="perfect")em*=0.6;
   // shaping costs a little control: big draws and fades miss more, the Shot shaping skill claws it back
   const shp=shapeSel+(a.curveAdd||0),shN=Math.abs(shapeSel);em*=1+0.3*shN*clamp(1-0.06*SK("shaping"),0.4,1);
-  const ty=a.type||"normal";if(ty==="punch")em*=1.2;else if(ty==="flop")em*=1.5*clamp(1-0.05*SK("touch"),0.5,1);
+  const ty=a.type||"normal";if(ty==="punch")em*=1.2;else if(ty==="flop")em*=1.5*clamp(1-0.05*SK("touch"),0.5,1);else if(ty==="chip")em*=0.85*clamp(1-0.04*SK("touch"),0.6,1);
   if(a.power>0.93){em*=1.9;}  // going flat out costs control
   // spin: + = topspin (lower, runs), - = backspin (higher, stops). Better clubs amplify it.
   const e=spinSel*(1+0.3*GR(spinGroup(cl)))*BL().spin;
   const ang=a.ang+(Math.random()-.5)*2*SPREAD[lie]*em*Math.PI/180;
   let carry=a.carry*(1+(Math.random()-.5)*2*CVAR[lie]*em);
   if(HOLE.elev){const base=carry;for(let k=0;k<3;k++){const lx=ball.x+Math.cos(ang)*carry,ly=ball.y+Math.sin(ang)*carry;carry=clamp(base+(elevAt(ball.x,ball.y)-elevAt(lx,ly))*ELEV_K,base*0.6,base*1.4);}}
-  const dx=Math.cos(ang)*carry,dy=Math.sin(ang)*carry,wk=WIND.mph/220*carry*(0.7+cl.apex*2.2)*clamp(1-0.08*e,0.7,1.4)*(ty==="punch"?0.45:ty==="flop"?1.4:1),wx=Math.cos(WIND.ang)*wk,wy=Math.sin(WIND.ang)*wk;
+  const dx=Math.cos(ang)*carry,dy=Math.sin(ang)*carry,wk=WIND.mph/220*carry*(0.7+cl.apex*2.2)*clamp(1-0.08*e,0.7,1.4)*(ty==="punch"?0.45:ty==="flop"?1.4:ty==="chip"?0.4:1),wx=Math.cos(WIND.ang)*wk,wy=Math.sin(WIND.ang)*wk;
   const ignore=HOLE.trees.filter(t=>(ball.x-t.x)**2+(ball.y-t.y)**2<(t.r+1)**2);
   let bow=shapeBow(shp,carry,cl);if(shN)bow*=1+(Math.random()-.5)*0.5*shN*clamp(1-0.07*SK("shaping"),0.3,1);
   const bx=-Math.sin(ang)*bow,by=Math.cos(ang)*bow;
-  F={sx:ball.x,sy:ball.y,dx,dy,wx,wy,bx,by,shape:shp,shapeSel,carry,T:(0.9+carry/115)*cl.T*clamp(1-0.04*e,0.85,1.15)*(TH.lowG?1.7:1)*0.76*(ty==="punch"?0.8:ty==="flop"?1.35:1),t:0,apex:ty==="punch"?Math.min(2.4,carry*0.03+0.8):(carry*cl.apex+1.2)*clamp(1-0.12*e,0.55,1.6)*(TH.lowG?2:1)*(ty==="flop"?2.6:1),type:ty,ignore,aimAng:a.ang,club:cl,spin:e,spinSel};
+  F={sx:ball.x,sy:ball.y,dx,dy,wx,wy,bx,by,shape:shp,shapeSel,carry,T:(0.9+carry/115)*cl.T*clamp(1-0.04*e,0.85,1.15)*(TH.lowG?1.7:1)*0.76*(ty==="punch"?0.8:ty==="flop"?1.35:ty==="chip"?0.85:1),t:0,apex:ty==="chip"?Math.min(2.2,carry*0.07+0.5)*(TH.lowG?1.6:1):ty==="punch"?Math.min(2.4,carry*0.03+0.8):(carry*cl.apex+1.2)*clamp(1-0.12*e,0.55,1.6)*(TH.lowG?2:1)*(ty==="flop"?2.6:1),type:ty,ignore,aimAng:a.ang,club:cl,spin:e,spinSel};
   spinSel=0;shapeSel=0;shotType="normal";updSpinBtn();
   GF={x:snap.x,y:snap.y,ang:a.ang,t:0,power:a.power,putt:false};shotDir={x:Math.cos(ang),y:Math.sin(ang)};ghStart([F.sx+F.dx+F.wx,F.sy+F.dy+F.wy],F.apex);phase="flight";sfx("hit",a.power);updateHUD();
 }
@@ -1201,15 +1210,16 @@ function land(){
   let vx=F.dx+2*F.wx-2.4*(F.bx||0),vy=F.dy+2*F.wy-2.4*(F.by||0);const l=Math.hypot(vx,vy)||1;
   // total run-out after landing (bounces + roll), then solve for the forward speed that covers it
   const cl=F.club;
-  const ee2=(F.spin-0.4*(F.shape||0)+(F.type==="punch"?1.4:F.type==="flop"?-2.2:0))*(({rough:.5,deep:.3,sand:0,pot:0})[s]??1);
+  const ee2=(F.spin-0.4*(F.shape||0)+(F.type==="punch"?1.4:F.type==="flop"?-2.2:F.type==="chip"?1:0))*(({rough:.5,deep:.3,sand:0,pot:0})[s]??1);
   const kM=clamp(cl.k*(ee2>0?1+0.04*ee2:1+0.08*ee2),0.3,1.2),P0=BOUNCE[s]||BOUNCE.rough,P={e:P0.e,k:Math.min(.95,P0.k*kM),h:P0.h};
   let D=F.carry*(ROLLF[s]||0)*COND[WX.cond].roll*cl.roll*(TH.firm&&s!=="sand"&&s!=="pot"?1.6:1)*(ee2>=0?1+0.6*ee2:1+0.45*ee2);if(D>0)D*=(GND==="firm"?1.35:GND==="soft"?0.6:1)*BL().roll;D=Math.min(D,F.carry*(s==="ice"?0.5:TH.firm?0.33:0.25)*(GND==="firm"?1.3:1));if(spinGroup(cl)!=="wedges")D=Math.max(D,F.carry*0.012);if(TH.lowG)D*=1.35;
+  if(F.type==="chip"){D=F.carry*(CHIPRUN[cl.n]||1.5)*(({green:1,fringe:.9,fairway:.8,rough:.4,deep:.2,sand:0,pot:0,ice:1.5})[s]??.6)*COND[WX.cond].roll*(GND==="firm"?1.2:GND==="soft"?0.75:1)*(TH.firm?1.2:1)*(TH.lowG?1.3:1);}
   if(D<0&&s!=="sand"&&s!=="pot"){ // backspin bites and zips the ball back towards you
     const v0=Math.sqrt(2*fr(s)*(-D)),l2=Math.hypot(vx,vy)||1;
     R={x:ball.x,y:ball.y,vx:-vx/l2*v0,vy:-vy/l2*v0,z:0,vz:Math.sqrt(2*gv()*0.3),air:true,capV:CAPV_APP,onImpact:bounceSfx,kMul:0.9};
     rollT=0;acc=0;phase="roll";sfx("thud");if(-D>1.2){callout("Zipped it back!","good");ach("zip");}return;
   }
-  const h1=clamp(F.carry*0.02,0.5,4)*P.h*COND[WX.cond].bounce*cl.bnc*(TH.firm?1.15:1)*clamp(1-0.12*ee2,0.4,1.5)*(TH.lowG?1.6:1)*(GND==="firm"?1.25:GND==="soft"?0.7:1),vz0=h1>0?Math.sqrt(2*gv()*h1):0;
+  const h1=clamp(F.carry*0.02,0.5,4)*(F.type==="chip"?0.45:1)*P.h*COND[WX.cond].bounce*cl.bnc*(TH.firm?1.15:1)*clamp(1-0.12*ee2,0.4,1.5)*(TH.lowG?1.6:1)*(GND==="firm"?1.25:GND==="soft"?0.7:1),vz0=h1>0?Math.sqrt(2*gv()*h1):0;
   let a=0,n=0,vz=vz0;
   while(vz>=VZMIN&&n<8){a+=Math.pow(P.k,n)*2*vz/gv();n++;vz*=P.e;}
   const b=Math.pow(P.k,2*n)/(2*fr(s));
@@ -1404,7 +1414,8 @@ function computeAim(){
   const raw=maxCarry(lie)*COND[WX.cond].carry*Math.pow(power,1.5),club=pickClub(raw),e=spinSel*(1+0.3*GR(spinGroup(club)))*BL().spin;
   let carry=(e>0?raw*(1-0.03*e):raw)*(TH.lowG?1.25:1)*BL().carry;
   if(shotType==="punch")carry*=0.65;else if(shotType==="flop")carry=Math.min(carry,55*(TH.lowG?1.25:1));
-  const A={ok:true,putt:false,ang,carry,club,power,px,py,len,type:shotType};
+  else if(shotType==="chip")carry=Math.max(2,Math.min(raw*0.16,CHIPMAX))*(TH.lowG?1.25:1);
+  const A={ok:true,putt:false,ang,carry,club:shotType==="chip"?chipClub(carry):club,power,px,py,len,type:shotType};
   if(MODE!=="intro"){A.tree=treePredict(A,0);
     if(!A.tree){// amber = a normal miss could clip a tree: same error as takeShot, including the extra wobble a draw or fade puts on the bend
       const shN=Math.abs(shapeSel);let em=errMul(lie,power,club)*(1+0.3*shN*clamp(1-0.06*SK("shaping"),0.4,1));if(shotType==="punch")em*=1.2;else if(shotType==="flop")em*=1.5*clamp(1-0.05*SK("touch"),0.5,1);if(power>0.93)em*=1.9;
@@ -1418,7 +1429,7 @@ function treePredict(a,off,bm){
   const cl=a.club,e=spinSel*(1+0.3*GR(spinGroup(cl)))*BL().spin,ang=a.ang+(off||0);let carry=a.carry;const bow=shapeBow(shapeSel,carry,cl)*(bm??1),bx=-Math.sin(ang)*bow,by=Math.cos(ang)*bow;
   if(HOLE.elev){const base=carry;for(let k=0;k<3;k++){const lx=ball.x+Math.cos(ang)*carry,ly=ball.y+Math.sin(ang)*carry;carry=clamp(base+(elevAt(ball.x,ball.y)-elevAt(lx,ly))*ELEV_K,base*0.6,base*1.4);}}
   const dx=Math.cos(ang)*carry,dy=Math.sin(ang)*carry,wk=WIND.mph/220*carry*(0.7+cl.apex*2.2)*clamp(1-0.08*e,0.7,1.4),wx=Math.cos(WIND.ang)*wk,wy=Math.sin(WIND.ang)*wk;
-  const ty=a.type||"normal",apex=ty==="punch"?Math.min(2.4,carry*0.03+0.8):(carry*cl.apex+1.2)*clamp(1-0.12*e,0.55,1.6)*(TH.lowG?2:1)*(ty==="flop"?2.6:1),sx=ball.x,sy=ball.y;
+  const ty=a.type||"normal",apex=ty==="chip"?Math.min(2.2,carry*0.07+0.5)*(TH.lowG?1.6:1):ty==="punch"?Math.min(2.4,carry*0.03+0.8):(carry*cl.apex+1.2)*clamp(1-0.12*e,0.55,1.6)*(TH.lowG?2:1)*(ty==="flop"?2.6:1),sx=ball.x,sy=ball.y;
   const ex=sx+dx+wx,ey=sy+dy+wy,pad=12+Math.abs(bow),mx=Math.min(sx,ex)-pad,Mx=Math.max(sx,ex)+pad,my=Math.min(sy,ey)-pad,My=Math.max(sy,ey)+pad;
   const T=HOLE.trees.filter(t=>t.x>mx-t.r&&t.x<Mx+t.r&&t.y>my-t.r&&t.y<My+t.r&&(sx-t.x)**2+(sy-t.y)**2>=(t.r+1)**2);if(!T.length)return null;
   const N=Math.max(30,Math.ceil(carry/1.5));
@@ -1481,7 +1492,7 @@ function tapIn(){if(!canTap())return;ac();CU=null;clipReset();snap={x:ball.x,y:b
 function updSpinBtn(){const d=$("sArrow");d.style.left=(50+shapeSel*17)+"%";d.style.top=(50-spinSel*17)+"%";
   $("sLab").textContent=spinSel||shapeSel?[spinSel?SPINNAME[spinSel].replace(" ",""):"",shapeSel?SHAPESHORT[shapeSel]:""].filter(Boolean).join(" "):"Spin";$("spinBtn").classList.toggle("set",!!(spinSel||shapeSel));
   $("spinBtn").style.display=(phase==="aim"&&!isPutt()&&!cardOpen)?"flex":"none";
-  const sb=$("shotBtn");if(sb){sb.style.display=(phase==="aim"&&!isPutt()&&!cardOpen&&lie!=="tee"&&MODE!=="tut")?"flex":"none";$("shotIc").textContent=SHOTT[shotType].ic;$("shotLab").textContent=SHOTT[shotType].n;sb.classList.toggle("set",shotType!=="normal");}if($("spinBtn").style.display==="none")$("spinMenu").classList.remove("on");}
+  const sb=$("shotBtn");if(sb){sb.style.display=(phase==="aim"&&!isPutt()&&!cardOpen&&lie!=="tee"&&MODE!=="tut")?"flex":"none";$("shotIc").textContent=SHOTT[shotType].ic;$("shotLab").textContent=SHOTT[shotType].n;sb.classList.toggle("set",shotType!=="normal");}if($("spinBtn").style.display==="none")$("spinMenu").classList.remove("on");if(!sb||sb.style.display==="none")$("shotMenu").classList.remove("on");}
 let CAMM="mix";try{CAMM=localStorage.getItem("golf-classic-landcam")||"mix";}catch(e){}
 const CAMN={off:"Off",side:"Side",rev:"Reverse",mix:"Mix"},CAMO=["mix","side","rev","off"];
 function updCamBtn(){$("camBtn").textContent="🎥 "+CAMN[CAMM];$("camBtn").style.opacity=CAMM==="off"?.55:1;}
@@ -1490,10 +1501,12 @@ $("camBtn").addEventListener("click",e=>{e.stopPropagation();ac();CAMM=CAMO[(CAM
 $("camBtn").addEventListener("pointerdown",e=>e.stopPropagation());updCamBtn();
 $("tapBtn").addEventListener("click",e=>{e.stopPropagation();tapIn();});
 $("shotBtn").addEventListener("pointerdown",e=>e.stopPropagation());
-$("shotBtn").addEventListener("click",e=>{e.stopPropagation();ac();const o=["normal","punch","flop"];shotType=o[(o.indexOf(shotType)+1)%3];updSpinBtn();
-  toast(shotType==="punch"?"⤵️ Punch: low and running, slips under branches (not trunks)":shotType==="flop"?"⤴️ Flop: high and soft, up to 55y, stops quickly":"🏌️ Normal shot");});
+$("shotBtn").addEventListener("click",e=>{e.stopPropagation();ac();const m=$("shotMenu");$("spinMenu").classList.remove("on");if(m.classList.contains("on")){m.classList.remove("on");return;}
+  m.innerHTML=`<div class="sp2t"><b>Choose your shot</b></div>`+["normal","chip","punch","flop"].map(k=>`<button data-k="${k}" class="${k===shotType?"on":""}"><span class="ic">${SHOTT[k].ic}</span><div><b>${SHOTT[k].n}</b><span>${SHOTT[k].d}</span></div></button>`).join("");
+  m.querySelectorAll("button").forEach(b=>b.onclick=ev=>{ev.stopPropagation();shotType=b.dataset.k;m.classList.remove("on");updSpinBtn();});m.classList.add("on");});
+$("shotMenu").addEventListener("pointerdown",e=>e.stopPropagation());
 $("tapBtn").addEventListener("pointerdown",e=>e.stopPropagation());
-$("spinBtn").addEventListener("click",()=>{const m=$("spinMenu");if(m.classList.contains("on")){m.classList.remove("on");return;}
+$("spinBtn").addEventListener("click",()=>{$("shotMenu").classList.remove("on");const m=$("spinMenu");if(m.classList.contains("on")){m.classList.remove("on");return;}
   // tap where to strike the ball: high = topspin, low = backspin, left = draw, right = fade
   let dots="";for(let r=2;r>=-2;r--)for(let c=-2;c<=2;c++){if(Math.abs(r)===2&&Math.abs(c)===2)continue;dots+=`<button data-s="${r}" data-c="${c}" class="${r===spinSel&&c===shapeSel?"on":""}" style="left:${50+c*19}%;top:${50-r*19}%"></button>`;}
   const nm=shotName(spinSel,shapeSel)||"Normal";
@@ -2384,7 +2397,7 @@ function drawAim(){
     ctx.fillStyle=tc;ctx.strokeStyle="rgba(30,30,30,.45)";ctx.lineWidth=2;ctx.beginPath();
     ctx.moveTo(p1[0]+tux*12,p1[1]+tuy*12);ctx.lineTo(p1[0]+hx2*8,p1[1]+hy2*8);ctx.lineTo(p1[0]-hx2*8,p1[1]-hy2*8);ctx.closePath();ctx.stroke();ctx.fill();
     // club, carry and pin distance live in a fixed panel at the top, never under your finger
-    shotPanel(`${a.club.n}${shotName(spinSel,shapeSel,shotType)?" · "+shotName(spinSel,shapeSel,shotType):""} · Carry ${Math.round(a.carry)}y`,a.tree?"🌲 That line hits a tree":a.near?"🌲 Tight to the trees: a small miss could clip them":pinTxt+(a.power>0.93?" · ⚠ full power":""),a.tree?"#ff7a6a":a.near?"#ffc35a":null);
+    shotPanel(`${a.club.n}${shotName(spinSel,shapeSel,shotType)?" · "+shotName(spinSel,shapeSel,shotType):""} · Carry ${Math.round(a.carry)}y`,a.tree?"🌲 That line hits a tree":a.near?"🌲 Tight to the trees: a small miss could clip them":shotType==="chip"?`${pinTxt} · runs about ${CHIPRUN[a.club.n]}× the carry`:pinTxt+(a.power>0.93?" · ⚠ full power":""),a.tree?"#ff7a6a":a.near?"#ffc35a":null);
   }
 }
 // draws and fades only: where the ball lands with no wind or slope (you still judge those), the faint curved route,
@@ -2392,7 +2405,7 @@ function drawAim(){
 function drawShapeTarget(a,rc){const s=cam.s,c=Math.cos(a.ang),sn=Math.sin(a.ang),L=a.carry,lx=ball.x+c*L,ly=ball.y+sn*L,bow=shapeBow(shapeSel,L,a.club);
   const pts=[];for(let k=0;k<=24;k++){const u=k/24,o=bow*4*u*(1-u);pts.push([SX(ball.x+c*L*u-sn*o),SY(ball.y+sn*L*u+c*o)]);}
   ctx.save();ctx.setLineDash([3,7]);ctx.lineCap="round";ctx.lineWidth=3;ctx.strokeStyle=rc||"rgba(255,255,255,.45)";ctx.beginPath();pts.slice(4).forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.setLineDash([]);
-  let em=errMul(lie,a.power,a.club)*(1+0.3*Math.abs(shapeSel)*clamp(1-0.06*SK("shaping"),0.4,1));if(a.type==="punch")em*=1.2;else if(a.type==="flop")em*=1.5*clamp(1-0.05*SK("touch"),0.5,1);if(a.power>0.93)em*=1.9;
+  let em=errMul(lie,a.power,a.club)*(1+0.3*Math.abs(shapeSel)*clamp(1-0.06*SK("shaping"),0.4,1));if(a.type==="punch")em*=1.2;else if(a.type==="flop")em*=1.5*clamp(1-0.05*SK("touch"),0.5,1);else if(a.type==="chip")em*=0.85*clamp(1-0.04*SK("touch"),0.6,1);if(a.power>0.93)em*=1.9;
   const lat=L*Math.tan(SPREAD[lie]*em*Math.PI/180),lon=L*CVAR[lie]*em,rot=Math.atan2(-sn,c);
   let x=SX(lx),y=SY(ly);const top=topH+96;
   if(y<top||x<10||x>W-10){// off screen: a pointer at the edge
@@ -3504,7 +3517,7 @@ function howMenu(tab){if(tab)HOWTAB=tab;
      "Your drag still sets where the ball <b>lands</b>: the arrow points straight at it. With a draw or fade a <b>target</b> appears where it lands in still air, with the curved route dotted in. Wind and slope aren't included, so you still judge those.",
      "The target's rings show where a strike can finish: <b style='color:#6dff6a'>green</b> for a pure one, <b style='color:#ffb238'>amber</b> and <b style='color:#ff6a5a'>red</b> for worse. Big shapes are harder to control, so the rings grow. The <b>Shot shaping</b> skill and better clubs bend it further and more reliably.",
      "With the <b>Pro swing</b> timing bar, stopping early or late adds unwanted curve as well as a push or pull.",
-     "The <b>back nine</b> on every course is built for this: big doglegs with trees on the inside of each bend.","Away from the tee there's also a <b>shot button</b>: <b>Punch</b> keeps it low and running, slipping under branches (not trunks), and <b>Flop</b> goes high and soft, up to 55 yards, and stops quickly."]),
+     "The <b>back nine</b> on every course is built for this: big doglegs with trees on the inside of each bend.","Away from the tee there's also a <b>shot button</b> that opens a picker. <b>Chip</b> is a low runner for round the green: up to 25y carry with a 9, 8 or 7 iron, running out 1 to 2 times the carry (less in the rough). <b>Punch</b> keeps it low and running, slipping under branches (not trunks), and <b>Flop</b> goes high and soft, up to 55 yards, and stops quickly."]),
    putt:ul(["On the green the line <b>wobbles</b>. Let go when it turns <b style='color:#6dff6a'>green</b> and the putt drops.",
      "The longer you pull, the harder you hit it. The line shows where the ball will roll, slopes included.",
      "Inside about 4 feet, a <b>Tap in</b> button appears: one tap and it's in.",
