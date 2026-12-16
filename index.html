@@ -512,6 +512,22 @@ function surfaceAt(x,y){
 }
 
 /* ---------------- build holes ---------------- */
+// trees placed by the course designer: round clumps (stamped) and drawn shapes. Geometry only, so the designer preview matches the game.
+function clumpTrees(d){const out=[],TS=[d.tee,d.teeR,d.teeW,d.teeB].filter(Boolean);
+  (d.clumps||[]).forEach((c,ci)=>{const rc=rngF((d.seed|0)*13+ci*101+7);let x0,x1,y0,y1,area;
+    if(c.poly){const xs=c.poly.map(p=>p.x),ys=c.poly.map(p=>p.y);x0=Math.min(...xs);x1=Math.max(...xs);y0=Math.min(...ys);y1=Math.max(...ys);
+      area=0;for(let i=0,j=c.poly.length-1;i<c.poly.length;j=i++)area+=c.poly[j].x*c.poly[i].y-c.poly[i].x*c.poly[j].y;area=Math.abs(area)/2;}
+    else area=Math.PI*c.r*c.r;
+    const want=clamp(Math.round(area/46),3,45);let n=0;
+    for(let k=0;k<want*30&&n<want;k++){let x,y;
+      if(c.poly){x=x0+rc()*(x1-x0);y=y0+rc()*(y1-y0);if(!polyIn(c.poly,x,y))continue;}else{const a=rc()*6.283,u=Math.sqrt(rc())*c.r;x=c.x+Math.cos(a)*u;y=c.y+Math.sin(a)*u;}
+      const r=3.2+rc()*2.8;
+      if(Math.hypot(x-d.green.x,y-d.green.y)<d.green.r+r+3)continue;
+      if(TS.some(t=>Math.hypot(x-t.x,y-t.y)<r+9))continue;
+      if((d.water||[]).some(e=>inEll(e,x,y,r))||(d.bunkers||[]).some(b=>inEll(b,x,y,r*0.6)))continue;
+      if(out.some(t=>Math.hypot(t.x-x,t.y-y)<(t.r+r)*0.72))continue;
+      out.push({x,y,r});n++;}});
+  return out;}
 function buildHole(d,thName){
   const theme=THEMES[thName||"parkland"];
   const h=JSON.parse(JSON.stringify(d));
@@ -530,18 +546,7 @@ function buildHole(d,thName){
   const rng=rngF(d.seed);
   // trees
   h.trees=[];const tmin=d.fwHalf+h.rb,cols=theme.treeCols||[["#3f8a35","#62b04c"],["#4a9a3c","#71bd57"],["#367a2f","#56a046"],["#5a9a34","#86c454"]];
-  for(let i=0;i<d.treeCount*12&&h.trees.length<d.treeCount;i++){
-    const idx=Math.floor(rng()*h.center.length),p=h.center[idx],q=h.center[Math.min(h.center.length-1,idx+1)],p0=h.center[Math.max(0,idx-1)];
-    let dx=q.x-p0.x,dy=q.y-p0.y;const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
-    const side=rng()<.5?-1:1,off=tmin+rng()*(h.ob-tmin),r=3.4+rng()*3.4;
-    const x=p.x-dy*off*side,y=p.y+dx*off*side;
-    const s=surfaceAt(x,y);if(s!=="rough"&&s!=="deep")continue;
-    if(h.fws.some(f=>distToPath(f,x,y)<d.fwHalf+r+4))continue;
-    if(h.creeks.some(c=>distToPath(c.path,x,y)<c.w+r+2))continue;
-    if(h.teeList.some(t=>Math.hypot(x-t.x,y-t.y)<24))continue;
-    if(Math.hypot(x-h.green.x,y-h.green.y)<h.green.r*1.12+r+8)continue;
-    if(h.water.some(w=>inEll(w,x,y,r+3))||h.bunkers.some(b=>inEll(b,x,y,r+2)))continue;
-    if(h.trees.some(t=>Math.hypot(t.x-x,t.y-y)<(t.r+r)*0.85))continue;
+  const addTree=(x,y,r,rng)=>{
     let kr=rng(),kind="oak";for(const [k,w] of theme.trees){if(kr<w){kind=k;break;}kr-=w;}
     const blobs=[{dx:0,dy:0,r:r*0.72}];const nb=3+Math.floor(rng()*2);
     for(let k=0;k<nb;k++){const a=rng()*6.283,o=r*(0.25+0.2*rng());blobs.push({dx:Math.cos(a)*o,dy:Math.sin(a)*o,r:r*(0.55+rng()*0.15)});}
@@ -556,7 +561,45 @@ function buildHole(d,thName){
     else if(kind==="dead")h.trees.push({x,y,r:2.2+rng()*1.4,h:8+rng()*5,kind,br:Array.from({length:4},()=>({f:0.35+rng()*0.5,a:(rng()<.5?-1:1)*(0.5+rng()*0.6),l:0.25+rng()*0.25})),blobs:[]});
     else if(kind==="boulder"){const br=2+rng()*2.6;h.trees.push({x,y,r:br,h:2.2+br*0.35,kind,rot:rng()*3,blobs:[],col:thName==="moon"?["#8a8a94","#76767f","#9a9aa3"][Math.floor(rng()*3)]:["#3a3436","#2e2a2c","#4a4244"][Math.floor(rng()*3)]});}
     else h.trees.push({x,y,r,h:10+r*1.4,blobs,col:c[0],hi:c[1]});
+  };
+  // designer tree clumps go in first, so the random trees fit round them
+  if(d.clumps&&d.clumps.length)clumpTrees(d).forEach((t,k)=>addTree(t.x,t.y,t.r,rngF((d.seed|0)*31+k*7+3)));
+  const nPre=h.trees.length;
+  for(let i=0;i<d.treeCount*12&&h.trees.length-nPre<d.treeCount;i++){
+    const idx=Math.floor(rng()*h.center.length),p=h.center[idx],q=h.center[Math.min(h.center.length-1,idx+1)],p0=h.center[Math.max(0,idx-1)];
+    let dx=q.x-p0.x,dy=q.y-p0.y;const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
+    const side=rng()<.5?-1:1,off=tmin+rng()*(h.ob-tmin),r=3.4+rng()*3.4;
+    const x=p.x-dy*off*side,y=p.y+dx*off*side;
+    const s=surfaceAt(x,y);if(s!=="rough"&&s!=="deep")continue;
+    if(h.fws.some(f=>distToPath(f,x,y)<d.fwHalf+r+4))continue;
+    if(h.creeks.some(c=>distToPath(c.path,x,y)<c.w+r+2))continue;
+    if(h.teeList.some(t=>Math.hypot(x-t.x,y-t.y)<24))continue;
+    if(Math.hypot(x-h.green.x,y-h.green.y)<h.green.r*1.12+r+8)continue;
+    if(h.water.some(w=>inEll(w,x,y,r+3))||h.bunkers.some(b=>inEll(b,x,y,r+2)))continue;
+    if(h.trees.some(t=>Math.hypot(t.x-x,t.y-y)<(t.r+r)*0.85))continue;
+    addTree(x,y,r,rng);
   }
+  // dogleg corners (Dec 2026): a stand of trees on the inside of each bend, so cutting the corner is a real risk
+  if(d.corners&&d.treeCount>0){const rc=rngF((d.seed|0)*7+913),C=h.center,at=k=>C[clamp(k,0,C.length-1)];
+    d.corners.forEach((cn,ci)=>{
+      let bi=0,bd=1e9;C.forEach((p,i)=>{const dd=Math.hypot(p.x-cn.x,p.y-cn.y);if(dd<bd){bd=dd;bi=i;}});
+      const walk=(dir,dist)=>{let k=bi,L=0;while(k+dir>=0&&k+dir<C.length&&L<dist){L+=Math.hypot(at(k+dir).x-at(k).x,at(k+dir).y-at(k).y);k+=dir;}return at(k);};
+      const pb=walk(-1,45),pa=walk(1,45);let ix=cn.x-pb.x,iy=cn.y-pb.y,l=Math.hypot(ix,iy)||1;ix/=l;iy/=l;
+      let ox=pa.x-cn.x,oy=pa.y-cn.y;l=Math.hypot(ox,oy)||1;ox/=l;oy/=l;const turn=ix*oy-iy*ox;if(Math.abs(turn)<0.2)return;
+      let bx=ox-ix,by=oy-iy;l=Math.hypot(bx,by)||1;bx/=l;by/=l;const want=10+Math.round(Math.abs(turn)*12);let n=0;
+      for(let k=0;k<want*20&&n<want;k++){
+        const o=d.fwHalf*0.6+rc()*55,w=(rc()-.5)*2*(20+o*0.9),r=3.4+rc()*3.2,x=cn.x+bx*o-by*w,y=cn.y+by*o+bx*w;
+        if((x-cn.x)*bx+(y-cn.y)*by<4)continue;
+        const s2=surfaceAt(x,y);if(s2!=="rough"&&s2!=="deep")continue;
+        if(distToPath(C,x,y)<d.fwHalf+r+2||distToPath(C,x,y)>h.ob-2)continue;
+        if(h.fws.some(f=>distToPath(f,x,y)<d.fwHalf+r+3))continue;
+        if(h.creeks.some(c=>distToPath(c.path,x,y)<c.w+r+2))continue;
+        if(h.teeList.some(t=>Math.hypot(x-t.x,y-t.y)<24))continue;
+        if(Math.hypot(x-h.green.x,y-h.green.y)<h.green.r*1.12+r+8)continue;
+        if(h.water.some(e=>inEll(e,x,y,r+3))||h.bunkers.some(b=>inEll(b,x,y,r+2)))continue;
+        if(h.trees.some(t=>Math.hypot(t.x-x,t.y-y)<(t.r+r)*0.8))continue;
+        addTree(x,y,r,rc);n++;}
+    });}
   // scenery beyond the boundary
   h.decor=[];
   const offPt=(off,side,frac)=>{const idx=Math.floor(clamp(frac,0,0.999)*h.center.length),p=h.center[idx],q=h.center[Math.min(h.center.length-1,idx+1)],p0=h.center[Math.max(0,idx-1)];
@@ -679,7 +722,7 @@ function setCourse(id,early){
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c,true);}
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=36;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=37;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1267,8 +1310,23 @@ function computeAim(){
   }
   const raw=maxCarry(lie)*COND[WX.cond].carry*Math.pow(power,1.5),club=pickClub(raw),e=spinSel*(1+0.3*GR(spinGroup(club)))*BL().spin;
   const carry=(e>0?raw*(1-0.03*e):raw)*(TH.lowG?1.25:1)*BL().carry;
-  return{ok:true,putt:false,ang,carry,club,power,px,py,len};
+  const A={ok:true,putt:false,ang,carry,club,power,px,py,len};
+  if(MODE!=="intro"){A.tree=treePredict(A,0);
+    if(!A.tree){let em=errMul(lie,power,club);if(power>0.93)em*=1.9;const sp=SPREAD[lie]*em*0.7*Math.PI/180;A.near=treePredict(A,sp)||treePredict(A,-sp);}}
+  return A;
 }
+// would this shot clip a tree if it flew exactly as aimed (no random error)? Same flight maths as takeShot.
+function treePredict(a,off){
+  const cl=a.club,e=spinSel*(1+0.3*GR(spinGroup(cl)))*BL().spin,ang=a.ang+(off||0);let carry=a.carry;
+  if(HOLE.elev){const base=carry;for(let k=0;k<3;k++){const lx=ball.x+Math.cos(ang)*carry,ly=ball.y+Math.sin(ang)*carry;carry=clamp(base+(elevAt(ball.x,ball.y)-elevAt(lx,ly))*ELEV_K,base*0.6,base*1.4);}}
+  const dx=Math.cos(ang)*carry,dy=Math.sin(ang)*carry,wk=WIND.mph/220*carry*(0.7+cl.apex*2.2)*clamp(1-0.08*e,0.7,1.4),wx=Math.cos(WIND.ang)*wk,wy=Math.sin(WIND.ang)*wk;
+  const apex=(carry*cl.apex+1.2)*clamp(1-0.12*e,0.55,1.6)*(TH.lowG?2:1),sx=ball.x,sy=ball.y;
+  const ex=sx+dx+wx,ey=sy+dy+wy,mx=Math.min(sx,ex)-12,Mx=Math.max(sx,ex)+12,my=Math.min(sy,ey)-12,My=Math.max(sy,ey)+12;
+  const T=HOLE.trees.filter(t=>t.x>mx-t.r&&t.x<Mx+t.r&&t.y>my-t.r&&t.y<My+t.r&&(sx-t.x)**2+(sy-t.y)**2>=(t.r+1)**2);if(!T.length)return null;
+  const N=Math.max(30,Math.ceil(carry/1.5));
+  for(let k=1;k<=N;k++){const s=k/N,x=sx+dx*s+wx*s*s,y=sy+dy*s+wy*s*s,h=4*apex*s*(1-s);
+    for(const t of T){const ddx=x-t.x,ddy=y-t.y;if(ddx*ddx+ddy*ddy<t.r*t.r&&h<t.h)return{x,y};}}
+  return null;}
 cv.addEventListener("pointerdown",e=>{ac();if(phase==="timing"){resolveTiming();return;}if(LC&&LC.end==null){LC.end=LC.t-0.4;return;}if(phase!=="aim"||drag||cardOpen||(TUT&&TUT.block))return;
   drag={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY};lastAim=null;try{cv.setPointerCapture(e.pointerId);}catch(_){}});
 cv.addEventListener("pointermove",e=>{if(drag&&e.pointerId===drag.id){drag.x=e.clientX;drag.y=e.clientY;}});
@@ -1942,12 +2000,16 @@ function drawAim(){
   }else{
     // short direction arrow only: you judge the distance by eye
     const ux2=-ux,uy2=-uy,al=40+a.power*70,ex=bx+ux2*(22+al),ey=by+uy2*(22+al),sx0=bx+ux2*22,sy0=by+uy2*22;
+    const tc=a.tree?"#ff4a3a":a.near?"#ffb238":"#fff";
+    if(a.tree){const tx=SX(a.tree.x),ty=SY(a.tree.y),pu=0.6+0.4*Math.sin(time*9);
+      ctx.setLineDash([5,6]);ctx.lineWidth=2.5;ctx.strokeStyle="rgba(255,74,58,.75)";ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(tx,ty);ctx.stroke();ctx.setLineDash([]);
+      ctx.lineWidth=4;ctx.strokeStyle=`rgba(255,74,58,${pu})`;ctx.beginPath();ctx.moveTo(tx-8,ty-8);ctx.lineTo(tx+8,ty+8);ctx.moveTo(tx+8,ty-8);ctx.lineTo(tx-8,ty+8);ctx.stroke();}
     ctx.lineCap="round";ctx.lineWidth=7;ctx.strokeStyle="rgba(30,30,30,.45)";ctx.beginPath();ctx.moveTo(sx0,sy0);ctx.lineTo(ex,ey);ctx.stroke();
-    ctx.lineWidth=4;ctx.strokeStyle="#fff";ctx.stroke();
-    const hx2=-uy2,hy2=ux2;ctx.fillStyle="#fff";ctx.strokeStyle="rgba(30,30,30,.45)";ctx.lineWidth=2;ctx.beginPath();
+    ctx.lineWidth=4;ctx.strokeStyle=tc;ctx.stroke();
+    const hx2=-uy2,hy2=ux2;ctx.fillStyle=tc;ctx.strokeStyle="rgba(30,30,30,.45)";ctx.lineWidth=2;ctx.beginPath();
     ctx.moveTo(ex+ux2*12,ey+uy2*12);ctx.lineTo(ex+hx2*8,ey+hy2*8);ctx.lineTo(ex-hx2*8,ey-hy2*8);ctx.closePath();ctx.stroke();ctx.fill();
     // club, carry and pin distance live in a fixed panel at the top, never under your finger
-    shotPanel(`${a.club.n}${spinSel?" · "+SPINNAME[spinSel]:""} · Carry ${Math.round(a.carry)}y`,pinTxt+(a.power>0.93?" · ⚠ full power":""));
+    shotPanel(`${a.club.n}${spinSel?" · "+SPINNAME[spinSel]:""} · Carry ${Math.round(a.carry)}y`,a.tree?"🌲 That line hits a tree":a.near?"🌲 Tight to the trees: a small miss could clip them":pinTxt+(a.power>0.93?" · ⚠ full power":""),a.tree?"#ff7a6a":a.near?"#ffc35a":null);
   }
 }
 function drawSplash(){
@@ -2276,6 +2338,7 @@ function mainMenu(){
     <button class="mtile" id="mCar"><span class="ic">🏅</span><b>Career</b><span>${PF.car&&!PF.car.done?(()=>{const tb=careerTable(),me=tb.find(r=>r.me);return `Season ${PF.car.season} · ${ordn(me.rank)} · ${me.pts} pts`;})():"Season calendar, rival, trophies"}</span></button>
     <button class="mtile" id="mPass"><span class="ic">👨‍👩‍👧</span><b>Pass &amp; play</b><span>2 to 4 on one phone</span></button>
    </div>
+   <div id="mChRes"></div>
    <button id="mPaste" style="display:block;margin:10px auto 0;background:none;border:0;color:#9fb0d0;font-size:12.5px;font-weight:700;text-decoration:underline">📋 Paste a friend's link</button><div style="text-align:center;font-size:10.5px;color:#5d6785;margin-top:6px">Build ${BUILD}</div>
    <div class="mbar">
     <button id="mPlayer"><span class="ic">🏌️</span>Player${PF.points?`<i class="bd">${PF.points}</i>`:""}</button>
@@ -2292,7 +2355,7 @@ function mainMenu(){
   $("mPass").onclick=()=>{ac();coursePick("Pass & Play",passMenu);};
   $("mWeek").onclick=()=>{ac();weeklyIntro();};
   $("mCar").onclick=()=>{ac();careerMenu();};
-  $("mPaste").onclick=()=>{ac();pasteLink();};
+  $("mPaste").onclick=()=>{ac();pasteLink();};chBadge();
   $("mMini").onclick=()=>{ac();coursePick("Mini games",miniMenu);};
   $("mName").onclick=()=>{const old=PF.name;PF.name="";askName(()=>mainMenu());if(!PF.name&&old)$("nmIn").value=old;};
   $("mTour").onclick=()=>{ac();tourMenu();};
@@ -2459,6 +2522,7 @@ function cdDef(hs,i){const L=hs.L,fw=[13,18,24][hs.w]-(hs.p===3?2:0),gr=[11,14,1
   return {name:(hs.nm&&String(hs.nm).slice(0,20))||["The Opener","Second Wind","Halfway Hut","Long Haul","Tight Squeeze","Lucky Seven","Water Way","Home Stretch","The Finale"][i]||`Hole ${i+1}`,par:hs.p,seed:Number.isFinite(hs.sd)?hs.sd:31000+i*17,tee:{x:0,y:0},teeR:{x:tr[0],y:tr[1]},corners:cn.length?cn.map(t=>{const p=P(t);return{x:p[0],y:p[1]};}):undefined,teeW:{x:0,y:-Math.min(30,L*0.06)},teeB:{x:0,y:-Math.min(48,L*0.1)},
     line,fairway,fwHalf:fw,green:{x:ex,y:ey,r:gr,ph:i*0.9},pin:{x:ex+ux/ul*gr*0.25+(i%2?3:-3)*uy/ul,y:ey+uy/ul*gr*0.25-(i%2?3:-3)*ux/ul},ob:fw+60,
     bunkers:[...hs.bk.map(([x,y,z])=>({x,y,rx:[5,7.5,10][z],ry:[3.2,4.6,6.2][z],rot:((Math.abs(x)*7+y)%10)/10-0.5})),...(hs.bp||[]).map(cdBlob)],
+    clumps:[...(hs.tc||[]).map(([x,y,z])=>({x,y,r:[9,14,20][z]})),...(hs.tp||[]).map(f=>{const b=cdBlob(f);return{x:b.x,y:b.y,r:b.R,poly:b.poly};})],
     water:[...hs.wt.map(([x,y,z])=>({x,y,rx:[11,18,27][z],ry:[7,11,16][z],rot:((Math.abs(x)+y)%10)/20-0.25})),...(hs.wp||[]).map(cdBlob)],creeks:[],
     slope:{x:hs.s*0.13,y:-0.1},treeCount:[0,40,70,100][hs.t]};}
 function cdCourse(id,spec,icon){let c=COURSES.find(x=>x.id===id);
@@ -2466,7 +2530,7 @@ function cdCourse(id,spec,icon){let c=COURSES.find(x=>x.id===id);
   if(!c){c={id,custom:true,tiers:[]};COURSES.push(c);}
   c.name=spec.n||"My Course";c.icon=icon;c.theme=THEMES[spec.th]?spec.th:"parkland";c.defs=spec.h.map(cdDef);delete c.holes;
   if(COURSE&&COURSE.id===id)setCourse(id,true);}
-function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length>=1&&v.h.length<=9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6&&[h.bp||[],h.wp||[]].every(a=>Array.isArray(a)&&a.length<=16&&a.every(f=>Array.isArray(f)&&f.length>=6&&f.length<=100&&f.every(Number.isFinite))));}
+function cdValid(v){return v&&Array.isArray(v.h)&&v.h.length>=1&&v.h.length<=9&&v.h.every(h=>[3,4,5].includes(h.p)&&Math.abs(h.dl||0)<=3&&h.L>=100&&h.L<=650&&Array.isArray(h.bk)&&Array.isArray(h.wt)&&h.bk.length<=12&&h.wt.length<=6&&(h.tc==null||(Array.isArray(h.tc)&&h.tc.length<=10&&h.tc.every(c=>Array.isArray(c)&&c.length===3&&c.every(Number.isFinite))))&&[h.bp||[],h.wp||[],h.tp||[]].every(a=>Array.isArray(a)&&a.length<=16&&a.every(f=>Array.isArray(f)&&f.length>=6&&f.length<=100&&f.every(Number.isFinite))));}
 const CD_MAX=6,cdId=i=>i?"mine"+i:"mine",CDC=()=>PF.mycs[PF.mycI]||PF.mycs[0];
 function cdMigrate(){if(!Array.isArray(PF.mycs)){PF.mycs=cdValid(PF.myc)?[PF.myc]:[];delete PF.myc;}PF.mycs=PF.mycs.filter(cdValid).slice(0,CD_MAX);if(!(PF.mycI>=0&&PF.mycI<PF.mycs.length))PF.mycI=0;}
 function cdSync(){for(let i=COURSES.length-1;i>=0;i--)if(/^mine\d*$/.test(COURSES[i].id))COURSES.splice(i,1);
@@ -2488,8 +2552,8 @@ function designer(){cdMigrate();if(!PF.mycs.length){PF.mycs=[cdDefault()];PF.myc
     <div style="position:absolute;left:8px;top:8px;background:rgba(20,24,36,.75);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700">Hole ${CDH+1} · Par ${hs.p} · ${hs.L}y</div>
     <button id="cdUndo" class="cdz" style="position:absolute;right:8px;top:8px;width:auto;padding:0 10px;font-size:14px" ${CDU.length?"":"disabled"}>↶ Undo</button>
     <div style="position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px"><button class="cdz" id="cdZi">＋</button><button class="cdz" id="cdZo">－</button><button class="cdz" id="cdZr" style="font-size:12px;width:auto;padding:0 8px">Fit</button></div></div>
-   <p style="font-size:11.5px;color:#8f98ae;margin:0 0 4px">Pinch or use ＋ to zoom in. ✋ Move drags the view around, ⚪ Stamp taps hazards on, ✏️ Draw traces your own shape. Tap a hazard to remove it.</p>
-   ${ch("cdT",[["bunker","🏖️ Bunker"],["water","💧 Water"]],CDT)}<div style="height:4px"></div>${ch("cdM",[["move","✋ Move"],["stamp","⚪ Stamp"],["draw","✏️ Draw"]],CDM)}<div style="height:4px"></div>
+   <p style="font-size:11.5px;color:#8f98ae;margin:0 0 4px">Pinch or use ＋ to zoom in. ✋ Move drags the view around, ⚪ Stamp taps hazards on, ✏️ Draw traces your own shape. 🌳 Trees adds a clump: put one across the fairway to make distance count. Tap a hazard to remove it.</p>
+   ${ch("cdT",[["bunker","🏖️ Bunker"],["water","💧 Water"],["tree","🌳 Trees"]],CDT)}<div style="height:4px"></div>${ch("cdM",[["move","✋ Move"],["stamp","⚪ Stamp"],["draw","✏️ Draw"]],CDM)}<div style="height:4px"></div>
    ${CDM==="draw"?`<p style="font-size:11.5px;color:#c3c9da;margin:0">Drag a finger round the shape you want. Use two fingers to zoom and move.</p>`:CDM==="move"?`<p style="font-size:11.5px;color:#c3c9da;margin:0">Drag to move around, pinch to zoom. Switch to Stamp or Draw to add hazards. Your view stays where you leave it.</p>`:ch("cdZ",[[0,"Small"],[1,"Medium"],[2,"Large"]],CDZ)}
    <div class="plab">Hole name</div><input id="cdHn" maxlength="20" placeholder="${esc(cdDef(hs,CDH).name)}" value="${esc(hs.nm||"")}" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px 10px;border-radius:10px;border:2px solid #3b4563;background:#2a324b;color:#fff;-webkit-user-select:text;user-select:text">
    <div class="plab">Par</div>${ch("cdP",[[3,"Par 3"],[4,"Par 4"],[5,"Par 5"]],hs.p)}
@@ -2535,7 +2599,7 @@ function designer(){cdMigrate();if(!PF.mycs.length){PF.mycs=[cdDefault()];PF.myc
   wire("cdB",v=>{hs.b=+v;hs.dl=0;save(true);});if($("cdD"))wire("cdD",v=>{hs.dl=+v;save(true);});if($("cdDc"))wire("cdDc",v=>{hs.dc=+v;save(true);});wire("cdW",v=>{hs.w=+v;save(true);});wire("cdTr",v=>{hs.t=+v;save(true);});wire("cdG",v=>{hs.g=+v;save(true);});wire("cdS",v=>{hs.s=+v;save(true);});
   $("cdL").oninput=e=>{hs.L=+e.target.value;$("cdLv").textContent=hs.L+"y";cdDraw();};$("cdL").onchange=()=>save(true);
   $("cdName").onchange=e=>{C.n=e.target.value.trim().slice(0,22)||"My Course";save(false);};
-  $("cdClr").onclick=()=>{hs.bk=[];hs.wt=[];hs.bp=[];hs.wp=[];save(true);};
+  $("cdClr").onclick=()=>{hs.bk=[];hs.wt=[];hs.bp=[];hs.wp=[];hs.tc=[];hs.tp=[];save(true);};
   $("cdNew").onclick=()=>{C.h[CDH]=Object.assign(cdHole(hs.p,CDH),hs.nm?{nm:hs.nm}:{});save(true);};
   $("cdBack").onclick=()=>{ac();coursePick("Practice",practiceMenu);};
   $("cdPlay").onclick=()=>{ac();cdCourse(CID,C,"🛠️");setCourse(CID);PR.hole=CDH;parts=[];startHole(CDH);phase="intro";updateHUD();PICK={mode:"Practice",next:practiceMenu};practiceMenu();};
@@ -2571,18 +2635,21 @@ function designer(){cdMigrate();if(!PF.mycs.length){PF.mycs=[cdDefault()];PF.myc
     // points that stray onto the green or a tee get pushed back to the edge
     const push=(cx,cy,R)=>{for(const p of P){const dd=Math.hypot(p.x-cx,p.y-cy);if(dd<R){const k=R/(dd||0.01);p.x=cx+(p.x-cx)*k;p.y=cy+(p.y-cy)*k;}}};
     push(d.green.x,d.green.y,d.green.r*(W?1.05:0.9));for(const t of TS)push(t.x,t.y,W?12:6);
-    const key=W?"wp":"bp";hs[key]=hs[key]||[];if(hs[key].length>=16){cdDraw();return toast("That's the most drawn shapes for one hole");}
-    hs[key].push(P.flatMap(p=>[Math.round(p.x),Math.round(p.y)]));sfx(W?"splash":"sand");save(false);};
+    const key=W?"wp":CDT==="tree"?"tp":"bp";hs[key]=hs[key]||[];if(hs[key].length>=16){cdDraw();return toast("That's the most drawn shapes for one hole");}
+    hs[key].push(P.flatMap(p=>[Math.round(p.x),Math.round(p.y)]));sfx(W?"splash":CDT==="tree"?"tree":"sand");save(false);};
   const cdTap=e=>{const r=cv.getBoundingClientRect(),w=cdW2((e.clientX-r.left)*CDV.k,(e.clientY-r.top)*CDV.k);if(!w)return;
     const near=(arr,rad)=>arr.findIndex(([x,y,z])=>Math.hypot(x-w.x,y-w.y)<rad[z]+3);
-    for(const k of["bp","wp"]){const a=hs[k]||[],B=a.map(cdBlob),i=B.findIndex(b=>polyIn(b.poly,w.x,w.y));if(i<0)continue;
+    for(const k of["bp","wp","tp"]){const a=hs[k]||[],B=a.map(cdBlob),i=B.findIndex(b=>polyIn(b.poly,w.x,w.y));if(i<0)continue;
       const ov=(p,q)=>p.poly.some(v=>polyIn(q.poly,v.x,v.y))||q.poly.some(v=>polyIn(p.poly,v.x,v.y)),grp=new Set([i]);let grow=true;
       while(grow){grow=false;B.forEach((b,j)=>{if(!grp.has(j)&&[...grp].some(g=>ov(B[g],b))){grp.add(j);grow=true;}});}
       hs[k]=a.filter((_,j)=>!grp.has(j));sfx("tap");return save(false);}
     if(CDM==="draw")return;
-    let i=near(hs.bk,[5,7.5,10]);if(i>=0){hs.bk.splice(i,1);sfx("tap");return save(false);}
+    let i=near(hs.tc||[],[9,14,20]);if(i>=0){hs.tc.splice(i,1);sfx("tap");return save(false);}
+    i=near(hs.bk,[5,7.5,10]);if(i>=0){hs.bk.splice(i,1);sfx("tap");return save(false);}
     i=near(hs.wt,[11,18,27]);if(i>=0){hs.wt.splice(i,1);sfx("tap");return save(false);}
-    const d=cdDef(hs,CDH),rad=CDT==="water"?[11,18,27][CDZ]:[5,7.5,10][CDZ];
+    const d=cdDef(hs,CDH),rad=CDT==="water"?[11,18,27][CDZ]:CDT==="tree"?[9,14,20][CDZ]:[5,7.5,10][CDZ];
+    if(CDT==="tree"){if(Math.hypot(w.x,w.y)<rad*0.5+12)return toast("Too close to the tee");if(Math.hypot(w.x-d.green.x,w.y-d.green.y)<d.green.r)return toast("On the green. Tap just off the edge");
+      hs.tc=hs.tc||[];if(hs.tc.length>=10)return toast("Max 10 tree clumps per hole");hs.tc.push([Math.round(w.x),Math.round(w.y),CDZ]);sfx("tree");return save(false);}
     if(Math.hypot(w.x,w.y)<rad+16){toast("Too close to the tee");return;}
     if(Math.hypot(w.x-d.green.x,w.y-d.green.y)<d.green.r+rad*(CDT==="water"?0.6:0.25)){toast(CDT==="water"?"Too close to the green":"On the green. Tap just off the edge");return;}
     if(Math.hypot(w.x-d.teeB.x,w.y-d.teeB.y)<rad+8){toast("Too close to the tee");return;}
@@ -2615,7 +2682,9 @@ function cdDraw(){const cv=$("cdCv");if(!cv)return;const C=CDC(),hs=C.h[CDH],d=c
   const hp=e=>{if(e.poly)blobPath(g,e,0,X,Y);else{g.beginPath();g.ellipse(X(e.x),Y(e.y),e.rx*s,e.ry*s,e.rot,0,7);}};
   for(const [arr,fc,sc,lw] of[[d.water,"#3a86c8","#bfe3f7",3],[d.bunkers,"#efdca2","#c9b37a",2.4]]){
     g.strokeStyle=sc;g.lineWidth=lw*dpr;g.lineJoin="round";for(const e of arr){hp(e);g.stroke();}g.fillStyle=fc;for(const e of arr){hp(e);g.fill();}}
-  if(CDS&&CDS.length>1){g.strokeStyle=CDT==="water"?"#bfe3f7":"#fff3c4";g.lineWidth=3*dpr;g.setLineDash([6*dpr,4*dpr]);g.beginPath();CDS.forEach((p,i)=>i?g.lineTo(X(p.x),Y(p.y)):g.moveTo(X(p.x),Y(p.y)));g.stroke();g.setLineDash([]);}
+  {const ct=clumpTrees(d);if(ct.length){g.fillStyle="rgba(0,0,0,.25)";for(const t of ct){g.beginPath();g.arc(X(t.x+0.8),Y(t.y-0.8),t.r*s,0,7);g.fill();}
+    for(const t of ct){g.fillStyle=T.night?"#2f6a34":"#3a7f35";g.beginPath();g.arc(X(t.x),Y(t.y),t.r*s,0,7);g.fill();g.fillStyle=T.night?"#3f8a45":"#5aa548";g.beginPath();g.arc(X(t.x-t.r*0.25),Y(t.y+t.r*0.25),t.r*0.55*s,0,7);g.fill();}}}
+  if(CDS&&CDS.length>1){g.strokeStyle=CDT==="water"?"#bfe3f7":CDT==="tree"?"#b8f0a0":"#fff3c4";g.lineWidth=3*dpr;g.setLineDash([6*dpr,4*dpr]);g.beginPath();CDS.forEach((p,i)=>i?g.lineTo(X(p.x),Y(p.y)):g.moveTo(X(p.x),Y(p.y)));g.stroke();g.setLineDash([]);}
   for(const [t,c] of[[d.teeB,"#222"],[d.teeW,"#fff"],[d.tee,"#f5cf4a"],[d.teeR,"#e8523f"]]){g.fillStyle=c;g.beginPath();g.arc(X(t.x),Y(t.y),Math.max(2.5*dpr,1.4*s),0,7);g.fill();}
   const px=X(d.pin.x),py=Y(d.pin.y);g.strokeStyle="#fff";g.lineWidth=1.6*dpr;g.beginPath();g.moveTo(px,py);g.lineTo(px,py-16*dpr);g.stroke();g.fillStyle="#e8523f";g.beginPath();g.moveTo(px,py-16*dpr);g.lineTo(px+10*dpr,py-12.5*dpr);g.lineTo(px,py-9*dpr);g.fill();
   // yardage lines across the hole, measured from the yellow tee along the middle of the hole
@@ -2668,7 +2737,7 @@ function baseURL(){return /^https?:/.test(location.protocol)&&!/^(localhost|127\
 // Course links: polygons stored as differences, then deflate-compressed (z) or plain (j), base64url. Uploaded for a short code when online.
 const b64u=bytes=>{let s="";for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
 const unb64u=t=>{const b=atob(t.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((t.length+3)%4));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
-function cdDelta(o,dir){const c=JSON.parse(JSON.stringify(o));for(const h of c.h||[])for(const k of["bp","wp"])if(Array.isArray(h[k]))h[k]=h[k].map(f=>{const r=f.slice();if(dir>0){for(let i=r.length-1;i>=2;i--)r[i]=f[i]-f[i-2];}else{for(let i=2;i<r.length;i++)r[i]=r[i]+r[i-2];}return r;});return c;}
+function cdDelta(o,dir){const c=JSON.parse(JSON.stringify(o));for(const h of c.h||[])for(const k of["bp","wp","tp"])if(Array.isArray(h[k]))h[k]=h[k].map(f=>{const r=f.slice();if(dir>0){for(let i=r.length-1;i>=2;i--)r[i]=f[i]-f[i-2];}else{for(let i=2;i<r.length;i++)r[i]=r[i]+r[i-2];}return r;});return c;}
 async function cdPack(o){const j=new TextEncoder().encode(JSON.stringify(cdDelta(o,1)));
   if(typeof CompressionStream==="function"){try{const z=new Uint8Array(await new Response(new Blob([j]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());return "z"+b64u(z);}catch(e){}}
   return "j"+b64u(j);}
@@ -2696,6 +2765,7 @@ function sendChallenge(prev){
     const spec={v:1,c:COURSE.id,t:TEE,p:proOn()?1:0,g:GND,ps:RSEED,wx:WX.cond,wd:HOLES.map((h,i)=>RW[i]?[RW[i].mph,Math.round(RW[i].ang*57.3)]:[0,0]),sc:HOLES.map((h,i)=>scores[i]),nm};
     if(GHREC&&GHREC.every((h,i)=>scores[i]==null||h.length))spec.gh=GHREC.map(h=>h.map(r=>[...r.s,...r.l,...(r.e||r.l)].map(v=>Math.round(v*2)/2).concat(Math.round(r.a*2)/2)));
     if(prev)spec.vs={nm:prev.nm,sc:prev.sc};
+    spec.ci=chNewId();chRemember(spec.ci,{c:COURSE.name,ic:COURSE.icon,tee:TEE,sc:spec.sc,par:HOLES.map(h=>h.par),vs:prev?prev.nm:null});
     const msg=`⛳ ${nm} shot ${tot} (${tp(tot-par)}) at ${COURSE.name} on the ${TEES[TEE].name.toLowerCase()} tees. Same course, same wind. Can you beat it?`;
     if(COURSE.custom){const cd=cdSpecFor(COURSE.id);spec.c="friend";
       shareLater(msg,async()=>{const tok=await cdPack(cd),id=await cdUpload(tok);if(id)spec.cs=id;else spec.cz=tok;return baseURL()+"#ch="+b64e(spec);});return;}
@@ -2715,14 +2785,53 @@ function challengeIntro(spec){
   {const cb=$("cB");if(LINK_IN_BROWSER&&cb&&!$("tipCopy")){cb.insertAdjacentHTML("afterbegin",browserTip());wireTip();}}
 }
 function challengeEnd(t){
-  const me=t.ts,th=CH.sc.reduce((a,b)=>a+b,0),d=me-th;let won=0,lost=0;HOLES.forEach((h,i)=>{if(scores[i]<CH.sc[i])won++;else if(scores[i]>CH.sc[i])lost++;});
+  const me=t.ts,th=CH.sc.reduce((a,b)=>a+b,0),d=me-th,mine=(PF.sch||[]).some(x=>x.ci===CH.ci),canSend=CH.ci&&/^[a-z0-9]{8,16}$/.test(CH.ci)&&!mine;
+  if(canSend)chQueue({ci:CH.ci,nm:PF.name||"",sc:HOLES.map((h,i)=>scores[i])});let won=0,lost=0;HOLES.forEach((h,i)=>{if(scores[i]<CH.sc[i])won++;else if(scores[i]>CH.sc[i])lost++;});
   if(d<0)setTimeout(()=>{crowd.cheer();burst(160,true);},300);else if(d>0)setTimeout(()=>crowd.groan(),300);else setTimeout(()=>crowd.polite(),300);
   const rows=HOLES.map((h,i)=>`<tr><td>${i+1}</td><td>${h.par}</td><td><span class="sc ${cls(scores[i]-h.par)}">${scores[i]}</span></td><td><span class="sc ${cls(CH.sc[i]-h.par)}">${CH.sc[i]}</span></td></tr>`).join("");
   openCard(d<0?"🏆 YOU WIN!":d>0?`${esc(CH.nm)} WINS`:"ALL SQUARE",`You ${me} · ${esc(CH.nm)} ${th} · holes won ${won}, lost ${lost}`,
+   (canSend?`<div style="font-size:12.5px;color:#9fe39a;margin:-2px 0 8px">📬 Your score has been sent to ${esc(CH.nm)}${PF.name?"":` as "A friend". <a href="#" id="chNm" style="color:#ffd84a">Add your name</a>`}</div>`:"")+
    `<button class="mbtn gold" id="chBack"><b>📨 Send it back</b><span>Challenge ${esc(CH.nm)} to beat your ${me}</span></button><div style="height:8px"></div>
    <table><tr><th>Hole</th><th>Par</th><th>You</th><th>${esc(CH.nm)}</th></tr>${rows}<tr><td colspan="2"><b>Total</b></td><td><b>${me}</b></td><td><b>${th}</b></td></tr></table>`,"Back to menu",mainMenu);
   const prev=CH;$("chBack").onclick=()=>sendChallenge(prev);
+  if($("chNm"))$("chNm").onclick=e=>{e.preventDefault();askName(nm=>{chQueue({ci:prev.ci,nm,sc:HOLES.map((h,i)=>scores[i])});CH=prev;challengeEnd(t);});};
 }
+// ---- ghost challenge results: a friend's finished round comes back to whoever sent the link ----
+function chNewId(){return Array.from({length:10},()=>"abcdefghijkmnpqrstuvwxyz23456789"[Math.floor(Math.random()*32)]).join("");}
+function chRemember(ci,o){PF.sch=(PF.sch||[]).filter(x=>Date.now()-x.t<40*864e5);PF.sch.push({ci,...o,t:Date.now(),res:[],seen:[]});if(PF.sch.length>30)PF.sch.shift();savePF();}
+function chQueue(r){PF.chq=(PF.chq||[]).filter(q=>q.ci!==r.ci);PF.chq.push(r);savePF();chFlush();}
+let chP=null;
+function chFlush(){if(chP)return chP;if(!(PF.chq||[]).length)return Promise.resolve();
+  chP=(async()=>{try{for(const q of PF.chq.slice()){const r=await fetch(LB_URL+"/chres",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...q,uid:lbUid()})});
+    if(r.ok||r.status===400){PF.chq=PF.chq.filter(x=>x!==q);savePF();}}}catch(e){}chP=null;})();return chP;}
+const chUnseen=()=>(PF.sch||[]).reduce((n,x)=>n+(x.res||[]).filter(r=>!(x.seen||[]).includes(r.k)).length,0);
+const chAny=()=>(PF.sch||[]).some(x=>(x.res||[]).length);
+async function chPoll(){chFlush();const L=(PF.sch||[]).filter(x=>Date.now()-x.t<40*864e5);if(!L.length)return 0;
+  try{const r=await fetch(LB_URL+"/chres?ids="+L.map(x=>x.ci).join(","));if(r.ok){const d=await r.json();
+    for(const x of L){const rs=d.r&&d.r[x.ci];if(rs)x.res=rs.map(v=>({k:v.u+"|"+v.t,nm:v.nm,sc:v.sc,t:v.t}));}savePF();}}catch(e){}
+  return chUnseen();}
+function chBadge(){const box=$("mChRes");if(!box)return;
+  chPoll().then(n=>{const b=$("mChRes");if(!b)return;
+    if(n){b.innerHTML=`<button class="mbtn" id="mChR" style="margin:10px 0 0;border-color:var(--gold);background:#2e3a2a"><b>📬 ${n} new challenge result${n>1?"s":""}</b><span>See how your friends did against your ghost</span></button>`;sfx("tap");}
+    else if(chAny())b.innerHTML=`<button id="mChR" style="display:block;margin:10px auto 0;background:none;border:0;color:#9fb0d0;font-size:12.5px;font-weight:700;text-decoration:underline">📬 Challenge results</button>`;
+    else b.innerHTML="";
+    if($("mChR"))$("mChR").onclick=()=>{ac();chResults();};});}
+function chResults(){
+  const L=(PF.sch||[]).filter(x=>(x.res||[]).length).sort((a,b)=>Math.max(...b.res.map(r=>r.t))-Math.max(...a.res.map(r=>r.t)));
+  const when=t=>{const m=(Date.now()-t)/6e4;return m<60?`${Math.max(1,Math.round(m))} min ago`:m<1440?`${Math.round(m/60)} hr ago`:`${Math.round(m/1440)} day${m<2880?"":"s"} ago`;};
+  const body=L.map(x=>{const mt=x.sc.reduce((a,b)=>a+(b||0),0),par=x.par.reduce((a,b)=>a+b,0);
+    const rows=x.res.slice().sort((a,b)=>b.t-a.t).map(r=>{const tt=r.sc.reduce((a,b)=>a+b,0),d=tt-mt,isNew=!(x.seen||[]).includes(r.k);let w=0,l=0;r.sc.forEach((v,i)=>{if(v<x.sc[i])w++;else if(v>x.sc[i])l++;});
+      const verdict=d<0?`<b style="color:#ff8a7a">${esc(r.nm)} won by ${-d}</b>`:d>0?`<b style="color:#9fe39a">You won by ${d}</b>`:`<b style="color:#ffd84a">All square</b>`;
+      const holes=r.sc.map((v,i)=>`<td><span class="sc ${cls(v-x.par[i])}">${v}</span></td>`).join(""),mine=x.sc.map((v,i)=>`<td><span class="sc ${cls(v-x.par[i])}">${v}</span></td>`).join("");
+      return `<div style="background:#232a3d;border:2px solid ${isNew?"var(--gold)":"#3b4563"};border-radius:12px;padding:8px 10px;margin-top:8px;text-align:left">
+        <div style="display:flex;gap:6px;align-items:baseline"><b style="font-size:15px">${esc(r.nm)} ${tt} (${tp(tt-par)})</b><span style="flex:1"></span>${isNew?`<i style="font-style:normal;font-size:10px;font-weight:900;background:var(--gold);color:#222;border-radius:6px;padding:1px 5px">NEW</i>`:""}<span style="font-size:11px;color:#8f98ae">${when(r.t)}</span></div>
+        <div style="font-size:12.5px;color:#c3c9da;margin:2px 0 4px">${verdict} · you ${mt} (${tp(mt-par)}) · holes won ${w}, lost ${l}</div>
+        <table class="chrt" style="font-size:11px;margin:0;width:100%;table-layout:fixed"><tr><th style="width:52px"></th>${x.par.map((p,i)=>`<th>${i+1}</th>`).join("")}</tr><tr><td style="text-align:left">You</td>${mine}</tr><tr><td style="text-align:left">${esc(r.nm.slice(0,8))}</td>${holes}</tr></table></div>`;}).join("");
+    return `<div class="plab" style="margin-top:10px">${x.ic||"⛳"} ${esc(x.c)} · ${TEES[x.tee]?TEES[x.tee].name:""} tees · sent ${when(x.t)}${x.vs?` · rematch with ${esc(x.vs)}`:""}</div>${rows}`;}).join("");
+  openCard("📬 Challenge results","How friends did against your ghost",(body?`<style>.chrt td,.chrt th{padding:2px 0}.chrt td:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.chrt .sc{display:inline-block;box-sizing:border-box;min-width:0;width:20px;height:20px;line-height:20px;padding:0;text-align:center;font-size:11px}</style>`+body:"")||`<p>No results yet. When a friend finishes your challenge, their score appears here.</p>`,"Back to menu",mainMenu);
+  for(const x of PF.sch||[])x.seen=(x.res||[]).map(r=>r.k);savePF();
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&MODE==="intro"&&$("mChRes"))chBadge();});
 // ---- pass and play ----
 const PCOLS=["#e8523f","#3b6fd8","#f5cf4a","#7dde6a"];
 let PPS={n:2,names:["","","",""]};
