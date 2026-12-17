@@ -773,7 +773,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=63;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=64;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -790,12 +790,19 @@ cv.addEventListener("contextlost",()=>setTimeout(freshCanvas,100));
 /* ---------------- audio ---------------- */
 let AC=null;
 function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC;}
+// two output buses so the player can turn the background beds (wind, sea, rain, insects) off and keep the shot sounds
+const SNDK="golf-classic-sound";let SND=localStorage.getItem(SNDK)||"all";if(!["all","fx","off"].includes(SND))SND="all";
+let BUS=null;
+function bus(a,amb){if(!BUS||BUS.a!==a){const fx=a.createGain(),am=a.createGain();fx.connect(a.destination);am.connect(a.destination);BUS={a,fx,am};sndApply();}return amb?BUS.am:BUS.fx;}
+function sndApply(){if(!BUS)return;BUS.fx.gain.value=SND==="off"?0:1;BUS.am.gain.value=SND==="all"?1:0;}
+const SNDL={all:"🔊 Sound: on",fx:"🔉 Sound: shots only, no background",off:"🔇 Sound: off"};
+function sndCycle(){SND=SND==="all"?"fx":SND==="fx"?"off":"all";try{localStorage.setItem(SNDK,SND);}catch(e){}sndApply();return SNDL[SND];}
 function noise(dur,freq,q,gain){const a=ac();if(!a)return;const n=Math.floor(a.sampleRate*dur),buf=a.createBuffer(1,n,a.sampleRate),dd=buf.getChannelData(0);
   for(let i=0;i<n;i++)dd[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
-  const s=a.createBufferSource();s.buffer=buf;const f=a.createBiquadFilter();f.type="bandpass";f.frequency.value=freq;f.Q.value=q;const g=a.createGain();g.gain.value=gain;s.connect(f);f.connect(g);g.connect(a.destination);s.start();}
+  const s=a.createBufferSource();s.buffer=buf;const f=a.createBiquadFilter();f.type="bandpass";f.frequency.value=freq;f.Q.value=q;const g=a.createGain();g.gain.value=gain;s.connect(f);f.connect(g);g.connect(bus(a));s.start();}
 function tone(freq,dur,gain,type,slide){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type=type||"sine";o.frequency.setValueAtTime(freq,a.currentTime);
   if(slide)o.frequency.exponentialRampToValueAtTime(freq*slide,a.currentTime+dur);g.gain.setValueAtTime(gain,a.currentTime);g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+dur);
-  o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+dur+0.02);}
+  o.connect(g);g.connect(bus(a));o.start();o.stop(a.currentTime+dur+0.02);}
 function sfx(k,p){
   if(k==="hit"){noise(.14,1600+900*(p||1),1.1,.9);tone(160,.09,.35,"triangle",.5);}
   else if(k==="putt"){tone(1150,.06,.22,"sine",.7);noise(.04,3000,2,.2);}
@@ -813,7 +820,7 @@ function applause(dur,rate,gain){const a=ac();if(!a)return;const sr=a.sampleRate
     while(t<n){const p=t/n,env=Math.min(1,t/(sr*0.2))*Math.pow(1-p,0.9),amp=(0.25+Math.random()*0.75)*env,len=Math.floor(sr*0.014);
       for(let i=0;i<len&&t+i<n;i++)d[t+i]+=(Math.random()*2-1)*amp*Math.exp(-i/(sr*0.0025));
       t+=Math.max(1,Math.floor(sr/rate*(0.2+Math.random()*1.6)));}}
-  const s=a.createBufferSource();s.buffer=buf;const f=a.createBiquadFilter();f.type="bandpass";f.frequency.value=1700;f.Q.value=0.6;const g=a.createGain();g.gain.value=gain;s.connect(f);f.connect(g);g.connect(a.destination);s.start();}
+  const s=a.createBufferSource();s.buffer=buf;const f=a.createBiquadFilter();f.type="bandpass";f.frequency.value=1700;f.Q.value=0.6;const g=a.createGain();g.gain.value=gain;s.connect(f);f.connect(g);g.connect(bus(a));s.start();}
 function voices(n,dur,gain,lo,hi,up){const a=ac();if(!a)return;const t0=a.currentTime;
   for(let k=0;k<n;k++){const o=a.createOscillator(),lf=a.createOscillator(),lg=a.createGain(),bp=a.createBiquadFilter(),g=a.createGain();
     const st=t0+Math.random()*0.3,f=lo+Math.random()*(hi-lo),end=st+dur*(0.7+Math.random()*0.3);
@@ -822,11 +829,11 @@ function voices(n,dur,gain,lo,hi,up){const a=ac();if(!a)return;const t0=a.curren
     lf.frequency.value=4+Math.random()*3;lg.gain.value=f*0.025;lf.connect(lg);lg.connect(o.frequency);
     bp.type="bandpass";bp.frequency.value=up?800+Math.random()*500:500+Math.random()*250;bp.Q.value=up?3:2.4;
     g.gain.setValueAtTime(0.0001,st);g.gain.exponentialRampToValueAtTime(gain/Math.sqrt(n),st+(up?0.12:0.25));g.gain.exponentialRampToValueAtTime(0.0001,end);
-    o.connect(bp);bp.connect(g);g.connect(a.destination);o.start(st);lf.start(st);o.stop(end+0.05);lf.stop(end+0.05);}
+    o.connect(bp);bp.connect(g);g.connect(bus(a));o.start(st);lf.start(st);o.stop(end+0.05);lf.stop(end+0.05);}
 }
 function roar(dur,gain){const a=ac();if(!a)return;const sr=a.sampleRate,n=Math.floor(sr*dur),buf=a.createBuffer(1,n,sr),d=buf.getChannelData(0);
   for(let i=0;i<n;i++){const p=i/n;d[i]=(Math.random()*2-1)*Math.min(1,p*8)*Math.pow(1-p,1.2);}
-  const s=a.createBufferSource();s.buffer=buf;const f=a.createBiquadFilter();f.type="lowpass";f.frequency.value=1100;const g=a.createGain();g.gain.value=gain;s.connect(f);f.connect(g);g.connect(a.destination);s.start();}
+  const s=a.createBufferSource();s.buffer=buf;const f=a.createBiquadFilter();f.type="lowpass";f.frequency.value=1100;const g=a.createGain();g.gain.value=gain;s.connect(f);f.connect(g);g.connect(bus(a));s.start();}
 function fanfare(){[523,659,784,1047,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,i===5?.6:.16,.12,"triangle"),i*130));}
 const crowd={
   polite:()=>applause(2.2,16,.55),
@@ -871,7 +878,7 @@ let chirpIn=4+Math.random()*5,flockIn=12+Math.random()*15,flock=null;
 function tweet(){
   const a=AC;if(!a||a.state!=="running")return;
   const kind=Math.floor(Math.random()*3),base=2600+Math.random()*1800,n=2+Math.floor(Math.random()*4),pan=a.createStereoPanner?a.createStereoPanner():null;
-  if(pan){pan.pan.value=Math.random()*1.6-0.8;pan.connect(a.destination);}
+  if(pan){pan.pan.value=Math.random()*1.6-0.8;pan.connect(bus(a));}
   for(let j=0;j<n;j++){
     const t0=a.currentTime+j*(kind===2?0.16:0.09),o=a.createOscillator(),g=a.createGain(),d=kind===1?0.12:0.07;
     o.type="sine";const f=base*(1+(Math.random()-.5)*0.15);
@@ -879,28 +886,39 @@ function tweet(){
     else if(kind===1){o.frequency.setValueAtTime(f*1.3,t0);o.frequency.exponentialRampToValueAtTime(f*0.75,t0+d);}
     else{o.frequency.setValueAtTime(f,t0);o.frequency.linearRampToValueAtTime(f*1.2,t0+d*0.5);o.frequency.linearRampToValueAtTime(f*0.9,t0+d);}
     g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.045,t0+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+d);
-    o.connect(g);g.connect(pan||a.destination);o.start(t0);o.stop(t0+d+0.02);
+    o.connect(g);g.connect(pan||bus(a));o.start(t0);o.stop(t0+d+0.02);
   }
 }
 function gull(){const a=AC;if(!a||a.state!=="running")return;const n=1+Math.floor(Math.random()*3);
   for(let j=0;j<n;j++){const t0=a.currentTime+j*0.32,o=a.createOscillator(),g=a.createGain(),f=a.createBiquadFilter(),b=1100+Math.random()*400;
     o.type="sawtooth";o.frequency.setValueAtTime(b,t0);o.frequency.linearRampToValueAtTime(b*1.35,t0+0.06);o.frequency.exponentialRampToValueAtTime(b*0.62,t0+0.28);
     f.type="bandpass";f.frequency.value=1700;f.Q.value=3;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.05,t0+0.03);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.3);
-    o.connect(f);f.connect(g);g.connect(a.destination);o.start(t0);o.stop(t0+0.32);}}
+    o.connect(f);f.connect(g);g.connect(bus(a));o.start(t0);o.stop(t0+0.32);}}
 let ambNode=null,ambKind=null;
 function updAmbient(){
-  const want=phase==="intro"&&!cardOpen?null:(TH.ambient==="bells"?null:TH.ambient||null),a=AC;
+  // background bed: the course's own sound (sea, insects, crickets, volcano rumble), otherwise wind that only blows when the wind does
+  const a=AC;let want=null;
+  if(!(phase==="intro"&&!cardOpen)&&!TH.space){
+    const th=TH.ambient==="bells"||TH.ambient==="wind"?null:TH.ambient||null;
+    if(th)want=th;else{const mph=WIND.mph||0,gate=TH.ambient==="wind"?9:13;if(mph>=gate)want="wind"+Math.min(3,Math.floor((mph-gate)/5));}}
   if(want===ambKind)return;
-  if(ambNode){try{ambNode.src.stop();}catch(e){}ambNode=null;}ambKind=want;
+  if(ambNode){try{const t=a.currentTime;ambNode.g.gain.setTargetAtTime(0,t,0.4);const o=ambNode.src;setTimeout(()=>{try{o.stop();}catch(e){}},1500);}catch(e){}ambNode=null;}ambKind=want;
   if(!want||!a||a.state!=="running"){ambKind=null;return;}
-  const n=a.sampleRate*4,buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);
-  for(let i=0;i<n;i++){const t=i/a.sampleRate;d[i]=(Math.random()*2-1)*(want==="sea"?0.6+0.4*Math.sin(t*Math.PI/2):0.7+0.3*Math.sin(t*Math.PI*0.5+1));}
-  const src=a.createBufferSource();src.buffer=buf;src.loop=true;const f=a.createBiquadFilter();f.type=want==="sea"||want==="rumble"?"lowpass":"bandpass";f.frequency.value=want==="sea"?600:want==="rumble"?110:want==="jungle"?4200:450;f.Q.value=want==="sea"?0.7:want==="jungle"?6:0.8;
-  const g=a.createGain();g.gain.value=want==="sea"?0.07:want==="rumble"?0.16:want==="jungle"?0.05:0.035;src.connect(f);f.connect(g);g.connect(a.destination);src.start();ambNode={src};
+  const isW=want.startsWith("wind"),secs=isW?9:4,n=a.sampleRate*secs,buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);
+  // wind: irregular gusts (sum of out-of-step slow waves) so it never settles into a wave-like swell
+  const ph=[Math.random()*6,Math.random()*6,Math.random()*6];
+  for(let i=0;i<n;i++){const t=i/a.sampleRate;let e;
+    if(isW){const u=t/secs*Math.PI*2;e=0.35+0.65*Math.max(0,0.5*Math.sin(u*2+ph[0])+0.3*Math.sin(u*5+ph[1])+0.2*Math.sin(u*9+ph[2]))**1.5;}
+    else e=want==="sea"?0.6+0.4*Math.sin(t*Math.PI/2):0.7+0.3*Math.sin(t*Math.PI*0.5+1);
+    d[i]=(Math.random()*2-1)*e;}
+  const src=a.createBufferSource();src.buffer=buf;src.loop=true;const f=a.createBiquadFilter(),hp=a.createBiquadFilter();hp.type="highpass";hp.frequency.value=isW?380:20;
+  f.type=isW?"bandpass":want==="sea"||want==="rumble"?"lowpass":"bandpass";f.frequency.value=isW?1050:want==="sea"?600:want==="rumble"?110:want==="jungle"?4200:450;f.Q.value=isW?0.55:want==="sea"?0.7:want==="jungle"?6:0.8;
+  const lvl=isW?0.012+0.007*(+want.slice(4)):want==="sea"?0.05:want==="rumble"?0.12:want==="jungle"?0.035:0.03,g=a.createGain();
+  g.gain.setValueAtTime(0,a.currentTime);g.gain.setTargetAtTime(lvl,a.currentTime,0.6);src.connect(hp);hp.connect(f);f.connect(g);g.connect(bus(a,true));src.start();ambNode={src,g};
 }
 let bellIn=3;
 function cowbell(){const a=AC;if(!a||a.state!=="running")return;const t0=a.currentTime,b=520+Math.random()*120;
-  for(const [m,g] of[[1,.05],[2.76,.025],[5.4,.012]]){const o=a.createOscillator(),gg=a.createGain();o.type="sine";o.frequency.value=b*m;gg.gain.setValueAtTime(g,t0);gg.gain.exponentialRampToValueAtTime(0.0001,t0+0.9/m+0.2);o.connect(gg);gg.connect(a.destination);o.start(t0);o.stop(t0+1.2);}}
+  for(const [m,g] of[[1,.05],[2.76,.025],[5.4,.012]]){const o=a.createOscillator(),gg=a.createGain();o.type="sine";o.frequency.value=b*m;gg.gain.setValueAtTime(g,t0);gg.gain.exponentialRampToValueAtTime(0.0001,t0+0.9/m+0.2);o.connect(gg);gg.connect(bus(a));o.start(t0);o.stop(t0+1.2);}}
 function updBirds(dt){
   updAmbient();
   if(TH.ambient==="bells"){bellIn-=dt;if(bellIn<=0){cowbell();if(Math.random()<.5)setTimeout(cowbell,350);bellIn=4+Math.random()*8;}}
@@ -944,7 +962,7 @@ function updWeather(dt){
   if(c==="rain"&&a&&a.state==="running"&&!rainNode){
     const n=a.sampleRate*2,buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
     const src=a.createBufferSource();src.buffer=buf;src.loop=true;const f=a.createBiquadFilter();f.type="lowpass";f.frequency.value=1800;const g=a.createGain();g.gain.value=0.05;
-    src.connect(f);f.connect(g);g.connect(a.destination);src.start();rainNode=src;
+    src.connect(f);f.connect(g);g.connect(bus(a,true));src.start();rainNode=src;
   }
   if(c!=="rain"&&rainNode){try{rainNode.stop();}catch(e){}rainNode=null;}
 }
@@ -2853,7 +2871,7 @@ function mainMenu(){
    </div>
    <div id="mChRes"></div>
    <button class="mbtn" id="mInvite" style="margin-top:10px"><b>📨 Invite a friend</b><span>Share the game with a short link or a QR code</span></button>
-   <button id="mPaste" style="display:block;margin:10px auto 0;background:none;border:0;color:#9fb0d0;font-size:12.5px;font-weight:700;text-decoration:underline">📋 Paste a friend's link</button><div style="text-align:center;font-size:10.5px;color:#5d6785;margin-top:6px">Build ${BUILD}</div>
+   <button id="mPaste" style="display:block;margin:10px auto 0;background:none;border:0;color:#9fb0d0;font-size:12.5px;font-weight:700;text-decoration:underline">📋 Paste a friend's link</button><button id="mSnd" style="display:block;margin:8px auto 0;background:none;border:0;color:#9fb0d0;font-size:12px;font-weight:700">${SNDL[SND]}</button><div style="text-align:center;font-size:10.5px;color:#5d6785;margin-top:6px">Build ${BUILD}</div>
    <div class="mbar">
     <button id="mPlayer"><span class="ic">🏌️</span>Player${PF.points?`<i class="bd">${PF.points}</i>`:""}</button>
     <button id="mShop"><span class="ic">🛒</span>Shop</button>
@@ -2869,7 +2887,7 @@ function mainMenu(){
   $("mPass").onclick=()=>{ac();coursePick("Pass & Play",passMenu);};
   $("mWeek").onclick=()=>{ac();weeklyIntro();};
   $("mCar").onclick=()=>{ac();careerMenu();};
-  $("mInvite").onclick=()=>{ac();inviteCard();};$("mPaste").onclick=()=>{ac();pasteLink();};chBadge();
+  $("mSnd").onclick=()=>{$("mSnd").textContent=sndCycle();ac();};$("mInvite").onclick=()=>{ac();inviteCard();};$("mPaste").onclick=()=>{ac();pasteLink();};chBadge();
   $("mMini").onclick=()=>{ac();coursePick("Mini games",miniMenu);};
   $("mName").onclick=()=>{const old=PF.name;PF.name="";askName(()=>mainMenu());if(!PF.name&&old)$("nmIn").value=old;};
   $("mTour").onclick=()=>{ac();tourMenu();};
