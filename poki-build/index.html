@@ -526,6 +526,31 @@ function inEll(e,x,y,m){
 }
 function greenR(h,a){const g=h.green;if(g.rr){const n=g.rr.length,t=((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/(2*Math.PI)*n,i=Math.floor(t)%n,f=t-Math.floor(t);return g.rr[i]*(1-f)+g.rr[(i+1)%n]*f;}return g.r*(1+0.07*Math.sin(3*a+g.ph)+0.04*Math.sin(5*a+1));}
 // a real green: heights in cm on a square grid round the green centre (row 0 = back), from survey data; returns height at (u,v) yards from the centre
+// false fronts and banks short of the green (Build 71): where the ground climbs steeply into the green,
+// chevrons across the approach point back down the slope, so a running shot that comes up short is seen to roll back.
+function drawFalseFront(h,s){const g=h.green,y1=g.y-greenR(h,-Math.PI/2)-1,st=2.4;ctx.lineCap="round";ctx.lineJoin="round";
+  for(let y=y1-45;y<y1;y+=st){const d=(elevAt(g.x,y+1.2)-elevAt(g.x,y-1.2))/2.4;if(d<0.06)continue;const al=clamp((d-0.06)*5+0.5,0.5,0.9),sz=0.75*s;
+    for(let x=g.x-12;x<=g.x+12;x+=st){const px=SX(x),py=SY(y);
+      const path=()=>{ctx.beginPath();ctx.moveTo(px-sz,py-sz*0.5);ctx.lineTo(px,py+sz*0.5);ctx.lineTo(px+sz,py-sz*0.5);};
+      path();ctx.strokeStyle=`rgba(20,45,12,${al*0.7})`;ctx.lineWidth=0.55*s;ctx.stroke();path();ctx.strokeStyle=`rgba(255,255,235,${al})`;ctx.lineWidth=0.28*s;ctx.stroke();}}}
+// surveyed greens (Build 71): shade the green and its surrounds from the height grid so tiers, banks and false fronts show.
+// Light from the top left; steep faces go dark and carry chevrons pointing downhill; fades out at the edge of the survey.
+function greenShade(h){if(h._gs)return h._gs;const hg=h.green.hg,R=(hg.n-1)/2*hg.s,cell=0.2,N=Math.ceil(2*R/cell),ppy=1/cell;
+  const c=document.createElement("canvas");c.width=c.height=N;const x=c.getContext("2d"),im=x.createImageData(N,N);
+  const sl=(u,v)=>{const e=0.6,gu=(greenZ(hg,u+e,v)-greenZ(hg,u-e,v))/(2*e*91.44),gv=(greenZ(hg,u,v+e)-greenZ(hg,u,v-e))/(2*e*91.44);return [gu,gv];},L=0.7071;
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=(j*N+i)*4,u=-R+(i+.5)*cell,v=R-(j+.5)*cell,[gu,gv]=sl(u,v),m=Math.hypot(gu,gv);
+    const lit=-(gu*-L+gv*L)*5,steep=clamp((m-0.045)*5,0,0.42),fade=clamp((R-Math.hypot(u,v))/(R*0.3),0,1);let r,g,b,a;
+    if(steep>0.02||lit<0){r=22;g=58;b=16;a=Math.max(steep,clamp(-lit,0,0.35));}else{r=255;g=255;b=220;a=clamp(lit,0,0.3);}
+    im.data[k]=r;im.data[k+1]=g;im.data[k+2]=b;im.data[k+3]=Math.round(a*fade*255);}
+  x.putImageData(im,0,0);
+  // chevrons on anything steeper than about 7%: they point the way the ball will run
+  x.lineCap="round";x.lineJoin="round";const st=2.3;
+  for(let v=-R+st/2;v<R;v+=st)for(let u=-R+st/2;u<R;u+=st){const [gu,gv]=sl(u,v),m=Math.hypot(gu,gv);const onG=Math.hypot(u,v)<greenR(h,Math.atan2(v,u))+2.5;if(m<(onG?0.07:0.17)||Math.hypot(u,v)>R*0.85)continue;
+    const dx=-gu/m,dy=gv/m,px=(u+R)*ppy,py=(R-v)*ppy,sz=0.75*ppy*clamp(0.8+m*3,0.8,1.3),nx=-dy,ny=dx;
+    const al=clamp((m-0.07)*6+0.45,0.45,0.9)*clamp((R-Math.hypot(u,v))/(R*0.3),0,1);
+    const path=()=>{x.beginPath();x.moveTo(px-dx*sz*0.5+nx*sz,py-dy*sz*0.5+ny*sz);x.lineTo(px+dx*sz*0.5,py+dy*sz*0.5);x.lineTo(px-dx*sz*0.5-nx*sz,py-dy*sz*0.5-ny*sz);};
+    path();x.strokeStyle=`rgba(20,45,12,${al*0.7})`;x.lineWidth=0.55*ppy;x.stroke();path();x.strokeStyle=`rgba(255,255,235,${al})`;x.lineWidth=0.28*ppy;x.stroke();}
+  return h._gs={c,R};}
 function greenZ(hg,u,v){const n=hg.n,c=(n-1)/2,fx=clamp(u/hg.s+c,0,n-1.001),fy=clamp(c-v/hg.s,0,n-1.001),i=Math.floor(fx),j=Math.floor(fy),a=fx-i,b=fy-j,z=hg.z,q=(r,k)=>z.at(r*n+k);
   return q(j,i)*(1-a)*(1-b)+q(j,i+1)*a*(1-b)+q(j+1,i)*(1-a)*b+q(j+1,i+1)*a*b;}
 
@@ -786,7 +811,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=70;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=71;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1831,6 +1856,8 @@ function drawCourse(){
   ctx.fillStyle=T.fringe;poly(h.fringePoly);ctx.fill();
   ctx.fillStyle=T.green;poly(h.greenPoly);ctx.fill();
   ctx.save();poly(h.greenPoly);ctx.clip();bands(0,3,"rgba(255,255,255,.08)");ctx.restore();
+  if(h.green.hg){const g=greenShade(h);ctx.imageSmoothingEnabled=true;ctx.drawImage(g.c,SX(h.green.x-g.R),SY(h.green.y+g.R),2*g.R*s,2*g.R*s);}
+  if(h.elev)drawFalseFront(h,s);
   // cup
   const cx=SX(h.pin.x),cyy=SY(h.pin.y),cr=Math.max(3.5,0.3*s*1.15);
   ctx.fillStyle="#e9f4d9";ctx.beginPath();ctx.ellipse(cx,cyy,cr+1.5,(cr+1.5)*0.8,0,0,7);ctx.fill();
