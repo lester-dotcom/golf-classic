@@ -1233,6 +1233,8 @@ function stepBall(st,dt){
   const s=surfaceAt(st.x,st.y);
   if(s==="water"||s==="ob"){st.done=s;return;}
   if(s==="green"||s==="fringe"){const g=slopeAt(st.x,st.y);st.vx+=g.x*dt;st.vy+=g.y*dt;}
+  // surveyed surrounds (Build 71): banks, backstops and false fronts round a real green feed the ball like the ground does
+  else if(HOLE.green.hg&&Math.max(Math.abs(st.x-HOLE.green.x),Math.abs(st.y-HOLE.green.y))<(HOLE.green.hg.n-1)/2*HOLE.green.hg.s*0.95){const g=slopeAt(st.x,st.y);st.vx+=g.x*0.6*dt;st.vy+=g.y*0.6*dt;}
   else if(HOLE.elev){const gr=(elevAt(st.x,st.y+1)-elevAt(st.x,st.y-1))/2;st.vy-=gr*7*dt;}
   let sp=Math.hypot(st.vx,st.vy);
   const dx=st.x-HOLE.pin.x,dy=st.y-HOLE.pin.y;
