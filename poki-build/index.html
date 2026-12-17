@@ -526,13 +526,36 @@ function inEll(e,x,y,m){
 }
 function greenR(h,a){const g=h.green;if(g.rr){const n=g.rr.length,t=((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/(2*Math.PI)*n,i=Math.floor(t)%n,f=t-Math.floor(t);return g.rr[i]*(1-f)+g.rr[(i+1)%n]*f;}return g.r*(1+0.07*Math.sin(3*a+g.ph)+0.04*Math.sin(5*a+1));}
 // a real green: heights in cm on a square grid round the green centre (row 0 = back), from survey data; returns height at (u,v) yards from the centre
+// big drops and climbs (Build 71): sparse chevrons across the line of play wherever the hole is steeper than about 9%,
+// pointing downhill, so a steep tee shot or approach reads as steep in the top-down view.
+function drawSlopes(h,s){const g=h.green,yEnd=g.y-greenR(h,-Math.PI/2)-46,yStart=Math.min(...h.teeList.map(t=>t.y))+4,C=h.center;ctx.lineCap="round";ctx.lineJoin="round";
+  const cxAt=y=>{let b=C[0],bd=1e9;for(const p of C){const d=Math.abs(p.y-y);if(d<bd){bd=d;b=p;}}return b.x;};
+  const rs=Math.max(8,26/s),xs=Math.max(5,22/s),sz=Math.max(6,0.85*s),lw=Math.max(2.4,0.6*s),lw2=Math.max(1.3,0.3*s);
+  for(let y=yStart;y<yEnd;y+=rs){const d=(elevAt(0,y+2)-elevAt(0,y-2))/4;if(Math.abs(d)<0.09)continue;const up=d<0,al=clamp((Math.abs(d)-0.09)*4+0.45,0.45,0.85),cx=cxAt(y);
+    for(let x=cx-2*xs;x<=cx+2*xs+0.01;x+=xs){const px=SX(x),py=SY(y),k=up?-1:1;
+      const path=()=>{ctx.beginPath();ctx.moveTo(px-sz,py-k*sz*0.5);ctx.lineTo(px,py+k*sz*0.5);ctx.lineTo(px+sz,py-k*sz*0.5);};
+      path();ctx.strokeStyle=`rgba(20,45,12,${al*0.7})`;ctx.lineWidth=lw;ctx.stroke();path();ctx.strokeStyle=`rgba(255,255,235,${al})`;ctx.lineWidth=lw2;ctx.stroke();}}}
+// side-on hole profile on the tee (Build 71): the ground from tee to green with the drop or climb in metres
+function drawProfile(){const h=HOLE,e=h&&h.elev;if(!e||strokes>0||!miniRect||phase==="holed")return;
+  const yA=h.tee.y-4,yB=h.green.y+greenR(h,Math.PI/2)+8,N=48,hv=[];for(let i=0;i<=N;i++)hv.push(elevAt(0,yA+(yB-yA)*i/N));
+  const lo=Math.min(...hv),hi=Math.max(...hv),rg=hi-lo;if(rg<4)return;
+  const w=miniRect.w,ph=54,x0=miniRect.x,y0=miniRect.y-ph-8,pad=8,iw=w-pad*2,sx=iw/(yB-yA),vs=Math.min(24/rg,sx*4),base=y0+ph-8;
+  ctx.fillStyle="rgba(15,22,35,.82)";ctx.beginPath();ctx.roundRect(x0,y0,w,ph,10);ctx.fill();
+  const X=i=>x0+pad+iw*i/N,Y=v=>base-(v-lo)*vs;
+  ctx.beginPath();ctx.moveTo(X(0),base+2);hv.forEach((v,i)=>ctx.lineTo(X(i),Y(v)));ctx.lineTo(X(N),base+2);ctx.closePath();ctx.fillStyle="#4f9a45";ctx.fill();
+  ctx.beginPath();hv.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));ctx.strokeStyle="#9fd67a";ctx.lineWidth=1.6;ctx.stroke();
+  const gi=(h.green.y-yA)/(yB-yA)*N,gx=x0+pad+iw*gi/N,gy=Y(elevAt(0,h.green.y));ctx.strokeStyle="#fff";ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx,gy-10);ctx.stroke();
+  ctx.fillStyle="#e8523f";ctx.beginPath();ctx.moveTo(gx,gy-10);ctx.lineTo(gx+6,gy-8);ctx.lineTo(gx,gy-6);ctx.fill();
+  const bi=clamp((ball.y-yA)/(yB-yA),0,1)*N,bx=x0+pad+iw*bi/N,by=Y(elevAt(0,ball.y));ctx.fillStyle="#222";circ(bx,by-2,3.6);ctx.fillStyle="#fff";circ(bx,by-2,2.6);
+  const drop=(elevAt(0,h.green.y)-elevAt(0,h.tee.y))*0.9144;ctx.fillStyle="#fff";ctx.font="800 11px system-ui,sans-serif";ctx.textAlign="left";
+  ctx.fillText(`${drop<0?"⬇":"⬆"} ${Math.abs(Math.round(drop))} m tee to green`,x0+pad,y0+15);}
 // false fronts and banks short of the green (Build 71): where the ground climbs steeply into the green,
 // chevrons across the approach point back down the slope, so a running shot that comes up short is seen to roll back.
 function drawFalseFront(h,s){const g=h.green,y1=g.y-greenR(h,-Math.PI/2)-1,st=2.4;ctx.lineCap="round";ctx.lineJoin="round";
-  for(let y=y1-45;y<y1;y+=st){const d=(elevAt(g.x,y+1.2)-elevAt(g.x,y-1.2))/2.4;if(d<0.06)continue;const al=clamp((d-0.06)*5+0.5,0.5,0.9),sz=0.75*s;
+  for(let y=y1-45;y<y1;y+=st){const d=(elevAt(g.x,y+1.2)-elevAt(g.x,y-1.2))/2.4;if(d<0.06)continue;const al=clamp((d-0.06)*5+0.5,0.5,0.9),sz=Math.max(5.5,0.75*s);
     for(let x=g.x-12;x<=g.x+12;x+=st){const px=SX(x),py=SY(y);
       const path=()=>{ctx.beginPath();ctx.moveTo(px-sz,py-sz*0.5);ctx.lineTo(px,py+sz*0.5);ctx.lineTo(px+sz,py-sz*0.5);};
-      path();ctx.strokeStyle=`rgba(20,45,12,${al*0.7})`;ctx.lineWidth=0.55*s;ctx.stroke();path();ctx.strokeStyle=`rgba(255,255,235,${al})`;ctx.lineWidth=0.28*s;ctx.stroke();}}}
+      path();ctx.strokeStyle=`rgba(20,45,12,${al*0.7})`;ctx.lineWidth=Math.max(2.2,0.55*s);ctx.stroke();path();ctx.strokeStyle=`rgba(255,255,235,${al})`;ctx.lineWidth=Math.max(1.2,0.28*s);ctx.stroke();}}}
 // surveyed greens (Build 71): shade the green and its surrounds from the height grid so tiers, banks and false fronts show.
 // Light from the top left; steep faces go dark and carry chevrons pointing downhill; fades out at the edge of the survey.
 function greenShade(h){if(h._gs)return h._gs;const hg=h.green.hg,R=(hg.n-1)/2*hg.s,cell=0.2,N=Math.ceil(2*R/cell),ppy=1/cell;
@@ -1857,7 +1880,7 @@ function drawCourse(){
   ctx.fillStyle=T.green;poly(h.greenPoly);ctx.fill();
   ctx.save();poly(h.greenPoly);ctx.clip();bands(0,3,"rgba(255,255,255,.08)");ctx.restore();
   if(h.green.hg){const g=greenShade(h);ctx.imageSmoothingEnabled=true;ctx.drawImage(g.c,SX(h.green.x-g.R),SY(h.green.y+g.R),2*g.R*s,2*g.R*s);}
-  if(h.elev)drawFalseFront(h,s);
+  if(h.elev){drawSlopes(h,s);drawFalseFront(h,s);}
   // cup
   const cx=SX(h.pin.x),cyy=SY(h.pin.y),cr=Math.max(3.5,0.3*s*1.15);
   ctx.fillStyle="#e9f4d9";ctx.beginPath();ctx.ellipse(cx,cyy,cr+1.5,(cr+1.5)*0.8,0,0,7);ctx.fill();
@@ -2631,6 +2654,7 @@ function render(){
   if(drag&&phase==="aim")drawAim();
   if(TUT)drawTutHand();
   drawMini();
+  drawProfile();
   drawCeleb();
   drawTiming();
   drawLandCam();
