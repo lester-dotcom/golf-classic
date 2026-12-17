@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<title>Divot Days</title>
+<title>Divot Days Golf</title>
 <style>
 :root{--bg:#1f2638;--panel:#262e44;--line:#333c55;--gold:#f5cf4a;--mint:#c2f5d6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -773,7 +773,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=66;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=67;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -2723,12 +2723,12 @@ function makeClipGif(){const F=CLIP.fr.slice(-90);if(F.length<6)return null;cons
   return new Blob([gifEncode(imgs,w,h+bar,8)],{type:"image/gif"});}
 function clipBtnHtml(){return CLIP.worthy&&CLIP.fr.length>=6?`<button class="mbtn" id="shClip" style="margin:0 0 8px;border-color:var(--gold)"><b>📤 Share clip</b><span>${esc(CLIP.label)} as a GIF</span></button>`:"";}
 function wireClip(){setTimeout(()=>{const b=$("shClip");if(b)b.onclick=()=>{ac();b.disabled=true;b.querySelector("span").textContent="Making your clip…";
-  setTimeout(()=>{try{const bl=makeClipGif();if(bl)shareBlob(bl,"divot-days-highlight.gif",`⛳ ${CLIP.label} in Divot Days!`);}catch(e){toast("Couldn't make the clip");}b.disabled=false;b.querySelector("span").textContent=CLIP.label+" as a GIF";},30);};},0);}
+  setTimeout(()=>{try{const bl=makeClipGif();if(bl)shareBlob(bl,"divot-days-highlight.gif",`⛳ ${CLIP.label} in Divot Days Golf!`);}catch(e){toast("Couldn't make the clip");}b.disabled=false;b.querySelector("span").textContent=CLIP.label+" as a GIF";},30);};},0);}
 // scorecard picture: course, tees, every hole and the total, with your golfer
 function makeScorecard(){const n=HOLES.length,cols=Math.min(9,n),rowsN=Math.ceil(n/9),W2=720,cw=64,x0=(W2-cols*cw-90)/2+90,H2=300+rowsN*150+60;
   const c=document.createElement("canvas");c.width=W2;c.height=H2;const g=c.getContext("2d");
   g.fillStyle="#1f2638";g.fillRect(0,0,W2,H2);g.fillStyle="#2a3350";g.fillRect(0,0,W2,92);
-  g.fillStyle="#f5cf4a";g.font="900 34px system-ui";g.textAlign="left";g.textBaseline="middle";g.fillText("⛳ Divot Days",28,48);
+  g.fillStyle="#f5cf4a";g.font="900 34px system-ui";g.textAlign="left";g.textBaseline="middle";g.fillText("⛳ Divot Days Golf",28,48);
   const t=scoreTable(),tot=t.ts,d=t.d;g.textAlign="right";g.font="900 44px system-ui";g.fillStyle=d<0?"#ff6a5a":d===0?"#ffffff":"#8fb3ff";g.fillText(`${tot}`,W2-150,48);
   g.font="800 26px system-ui";g.fillText(d===0?"E":(d>0?"+":"")+d,W2-28,48);
   g.textAlign="left";g.fillStyle="#fff";g.font="800 24px system-ui";g.fillText(`${COURSE.icon} ${COURSE.name}${RLEN==="back"?" · back 9":RLEN==="18"?" · 18 holes":""}`,28,126);
@@ -2744,7 +2744,7 @@ function makeScorecard(){const n=HOLES.length,cols=Math.min(9,n),rowsN=Math.ceil
   g.fillStyle="#5b6378";g.font="600 15px system-ui";g.textAlign="left";g.fillText("Play free: "+location.host+location.pathname.replace(/index\.html$/,""),28,H2-24);
   return new Promise(res=>c.toBlob(res,"image/png"));}
 function cardBtnHtml(){return `<button class="mbtn" id="shCard" style="margin:0 0 8px"><b>📤 Share scorecard</b><span>A picture of your card for WhatsApp</span></button>`;}
-function wireCard(){setTimeout(()=>{const b=$("shCard");if(b)b.onclick=async()=>{ac();const bl=await makeScorecard();if(bl){const t=scoreTable();shareBlob(bl,"divot-days-scorecard.png",`⛳ ${t.ts} (${t.d===0?"E":(t.d>0?"+":"")+t.d}) at ${COURSE.name} in Divot Days`);}};},0);}
+function wireCard(){setTimeout(()=>{const b=$("shCard");if(b)b.onclick=async()=>{ac();const bl=await makeScorecard();if(bl){const t=scoreTable();shareBlob(bl,"divot-days-scorecard.png",`⛳ ${t.ts} (${t.d===0?"E":(t.d>0?"+":"")+t.d}) at ${COURSE.name} in Divot Days Golf`);}};},0);}
 function crashCard(e){const msg=(localStorage.getItem("golf-last-err")||String(e)).slice(0,400);
   openCard("😬 Something went wrong","The game hit an error drawing this hole",`<p style="font-size:13px;color:#c3c9da">Send a screenshot of this to whoever shared the game so it can be fixed.</p><pre style="white-space:pre-wrap;font-size:11px;background:#1d2438;border-radius:10px;padding:8px;color:#ffb3a8;-webkit-user-select:text;user-select:text">${esc(msg)}</pre>
    <button class="mbtn" id="crHole"><b>🔄 Restart this hole</b></button><button class="mbtn" id="crMenu" style="margin-top:6px"><b>Back to menu</b><span>Ends this round</span></button>`,null,null);
@@ -2794,7 +2794,7 @@ function dailyCard(ft,onGreen){
     ${left>0?`<button class="mbtn" id="dMenu"><b>Back to menu</b></button>`:""}`,left>0?"Try again":"Back to menu",left>0?startDaily:mainMenu);
   if(left>0)$("dMenu").onclick=()=>{closeCard();mainMenu();};
   lbWire("lbD2","daily",sp.key,ftFmt);
-  $("dShare").onclick=()=>{const b=st.best;shareLink(`📅 Divot Days daily: ${b==null?"no score yet":b===0?"HOLE IN ONE":b+" ft from the pin"} on ${sp.name} (${sp.course.name}). Beat that!`,baseURL());};
+  $("dShare").onclick=()=>{const b=st.best;shareLink(`📅 Divot Days Golf daily: ${b==null?"no score yet":b===0?"HOLE IN ONE":b+" ft from the pin"} on ${sp.name} (${sp.course.name}). Beat that!`,baseURL());};
 }
 function gauss(){return Math.sqrt(-2*Math.log(Math.random()+1e-9))*Math.cos(2*Math.PI*Math.random());}
 const rollGround=()=>{const r=Math.random();return r<0.3?"firm":r<0.7?"normal":"soft";};
@@ -2871,7 +2871,7 @@ function mainMenu(){
   const MJS=!SV?loadMJ():null,mjBtn=MJS&&MJS.rd>1?`<button class="mbtn" id="mMaj" style="border-color:var(--gold);background:#3a3a2a"><b>▶ Continue your Major · round ${MJS.rd} of 4</b><span>${COURSES.find(c=>c.id===MJS.course).name} · ${MJS.tot?tp(MJS.tot.You):""}${MJS.cut!=null?" · made the cut":""}</span></button>`:"";
   const cur=[...TOURS].reverse().find(tourUnlocked),nT=TOURS[TOURS.indexOf(cur)+1];
   const tsub=nT?`${cur.name} · ${tourWins(cur.id)} of ${nT.need.wins} wins to the ${nT.name}`:`${cur.name} · all courses open`;
-  openCard("Divot Days","",
+  openCard("Divot Days",`<span style="letter-spacing:6px;font-weight:900;color:#9fb0d0;font-size:12px">GOLF</span>`,
    `<div class="hstrip"><button class="who" id="mName">👤 ${esc(PF.name||"Set name")}</button><span class="lv">Lv <b style="color:#fff">${PF.level}</b><i class="xpm"><i style="width:${Math.round(PF.xp/xpNeed(PF.level)*100)}%"></i></i></span><span class="cash">${money(PF.money)}</span></div>
    ${SV?`<div style="display:flex;gap:8px;margin-top:10px"><button class="mbtn" id="mCont" style="margin:0;flex:1;border-color:var(--gold);background:#3a3a2a;padding:10px 11px"><b>▶ Continue round</b><span>${saveSummary(SV)}</span></button><button class="mbtn" id="mDrop" style="margin:0;width:54px;font-size:18px;align-items:center;justify-content:center" title="Discard">✕</button></div>`:""}
    ${mjBtn}<button class="mbtn gold" id="mTour" style="padding:14px 11px"><b style="font-size:20px">🏆 Tours</b><span>${tsub}</span></button>
@@ -2913,7 +2913,7 @@ function mainMenu(){
 }
 // ---- links: a home screen app keeps its own progress, separate from the browser, so links can be pasted into the app
 const isApp=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
-function openLinkHash(h){const m=/#(wk|ch|cd|cz|cs)=([A-Za-z0-9_\-]+)/.exec(h||"");if(!m){toast("That doesn't look like a Divot Days link");return false;}
+function openLinkHash(h){const m=/#(wk|ch|cd|cz|cs)=([A-Za-z0-9_\-]+)/.exec(h||"");if(!m){toast("That doesn't look like a Divot Days Golf link");return false;}
   if(m[1]==="cz"||m[1]==="cs"){toast("Loading the course…");(m[1]==="cs"?cdFetch(m[2]):Promise.resolve(m[2])).then(cdUnpack).then(cdLink).catch(()=>toast("Couldn't load that course. Check your connection and try the link again"));return true;}
   try{const o=b64d(m[2]);if(m[1]==="wk")weeklyLink(o);else if(m[1]==="cd")cdLink(o);else challengeIntro(o);return true;}catch(e){toast("That link didn't work");return false;}}
 async function pasteLink(){let t="";try{t=await navigator.clipboard.readText();}catch(e){}
@@ -2952,9 +2952,9 @@ function inviteCard(){
     <p style="font-size:11.5px;color:#8f98b3;margin:8px 0 0;text-align:center">On iPhone they tap Share → Add to Home Screen to keep it as an app.</p>`,"Back",mainMenu);
   draw();
   const gb=$("ivGrp");if(gb)gb.onclick=()=>{wg=!wg;gb.classList.toggle("gold",wg);gb.querySelector("span").textContent=wg?"Puts them straight into your group leaderboard":"Off: they'll just get the game";draw();};
-  const txt=()=>`⛳ Fancy a round? Try Divot Days, a free little golf game${wg&&PF.grp?` (join my group ${PF.grp} on the leaderboard)`:""}:`;
+  const txt=()=>`⛳ Fancy a round? Try Divot Days Golf, a free little golf game${wg&&PF.grp?` (join my group ${PF.grp} on the leaderboard)`:""}:`;
   $("ivCopy").onclick=()=>{const u=inviteLink(wg);try{navigator.clipboard.writeText(u).then(()=>toast("Link copied"),()=>prompt("Copy this link",u));}catch(e){prompt("Copy this link",u);}};
-  $("ivShare").onclick=async()=>{const u=inviteLink(wg);if(navigator.share){try{await navigator.share({title:"Divot Days",text:txt(),url:u});}catch(e){}}else{try{await navigator.clipboard.writeText(txt()+" "+u);toast("Invite copied, paste it into a message");}catch(e){prompt("Copy this invite",txt()+" "+u);}}};
+  $("ivShare").onclick=async()=>{const u=inviteLink(wg);if(navigator.share){try{await navigator.share({title:"Divot Days Golf",text:txt(),url:u});}catch(e){}}else{try{await navigator.clipboard.writeText(txt()+" "+u);toast("Invite copied, paste it into a message");}catch(e){prompt("Copy this invite",txt()+" "+u);}}};
 }
 // ---- linked devices: one shared save on the server, picked up by every device (browser or home-screen app) with the same code ----
 const SYK="golf-classic-sync";
@@ -3132,7 +3132,7 @@ function weeklyIntro(){const st=wkState(),sp=weeklySpec(st.id),c=COURSES.find(x=
    left>0?`Play entry ${st.tries+1}`:"No entries left",()=>{if(left>0)startWeekly(null);else mainMenu();});
   if($("wkSend"))$("wkSend").onclick=()=>sendWeekly();$("wkBack").onclick=()=>{ac();mainMenu();};lbWire("lbW","weekly",st.id,v=>`${tp(v-par)} (${v})`);}
 function sendWeekly(){const st=wkState();if(st.best==null)return;askName(nm=>{const sp=weeklySpec(st.id),c=COURSES.find(x=>x.id===sp.course),par=c.defs.slice(sp.start,sp.start+sp.len).reduce((a,d)=>a+d.par,0);
-  const url=baseURL()+"#wk="+b64e({id:st.id,nm,sc:st.bsc,gh:st.gh});shareLink(`🗓️ ${nm} shot ${st.best} (${tp(st.best-par)}) in this week's Divot Days Weekly at ${c.name}. Same holes, same wind. Can you beat it?`,url);});}
+  const url=baseURL()+"#wk="+b64e({id:st.id,nm,sc:st.bsc,gh:st.gh});shareLink(`🗓️ ${nm} shot ${st.best} (${tp(st.best-par)}) in this week's Divot Days Golf weekly at ${c.name}. Same holes, same wind. Can you beat it?`,url);});}
 function weeklyLink(o){const st=wkState();if(!o||o.id!==st.id){toast("That weekly link is from an old week, here's this week's");weeklyIntro();return;}
   const sp=weeklySpec(o.id),sc=Array(9).fill(null),gh=Array.from({length:9},()=>[]);for(let k=0;k<sp.len;k++){sc[sp.start+k]=o.sc[k];gh[sp.start+k]=(o.gh&&o.gh[k])||[];}
   const tot=o.sc.reduce((a,b)=>a+b,0),c=COURSES.find(x=>x.id===sp.course);
@@ -3414,7 +3414,7 @@ async function shareLater(text,make){const t0=Date.now();toast("Making your link
   if(Date.now()-t0<800&&await shareLink(text,url,true))return;
   openCard("🔗 Link ready",url.length<120?esc(url.replace(/^https?:\/\//,"")):"",`<button class="mbtn gold" id="slGo"><b>Share it</b></button>`,"Close",null);$("slGo").onclick=()=>{shareLink(text,url);closeCard();};}
 async function shareLink(text,url,quiet){
-  try{if(navigator.share){await navigator.share({title:"Divot Days",text,url});return true;}}catch(e){if(e&&e.name==="AbortError")return true;if(quiet&&e&&e.name==="NotAllowedError")return false;}
+  try{if(navigator.share){await navigator.share({title:"Divot Days Golf",text,url});return true;}}catch(e){if(e&&e.name==="AbortError")return true;if(quiet&&e&&e.name==="NotAllowedError")return false;}
   try{await navigator.clipboard.writeText(text+" "+url);toast("Link copied. Paste it into a message");return true;}catch(e){if(quiet)return false;prompt("Copy this link",url);return true;}
 }
 function askName(then){
@@ -3863,7 +3863,7 @@ function tutDone(){
 }
 // first launch: offer it once
 function tutOffer(){
-  openCard("New to Divot Days?","Learn the controls on one guided hole",
+  openCard("New to Divot Days Golf?","Learn the controls on one guided hole",
    `<ul class="how"><li>Each step pops up and waits for you to do it.</li><li>Takes about two minutes. Finish it for <b style="color:var(--gold)">£100</b>.</li></ul><button class="mbtn" id="tNo" style="margin:0 0 10px"><b>Not now</b><span>You can find it later under ❓ How to</span></button>`,
    "🎓 Play the tutorial",startTutorial);
   $("tNo").onclick=()=>{ac();PF.tut="skip";savePF();closeCard();mainMenu();};
