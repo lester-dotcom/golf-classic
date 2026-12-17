@@ -1,0 +1,1 @@
+{ "name": "divot-days-private", "private": true, "scripts": { "start": "bun server.ts" } }

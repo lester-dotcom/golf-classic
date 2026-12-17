@@ -38,6 +38,16 @@ canvas{position:fixed;left:0;top:0;display:block}
 #bar{display:flex;background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 #bar>div{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 4px}
 #bar>div+div{border-left:1px solid var(--line)}
+/* short landscape screens (Poki's 16:9 desktop frame, phones on their side): one compact strip so the course gets the height */
+@media (orientation:landscape) and (max-height:560px){
+ #top{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+ #hdr{flex:1 1 46%;padding:5px 8px 4px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+ #menuBtn{top:50%;transform:translateY(-50%);font-size:13px}#camBtn{top:50%;transform:translateY(-50%)}
+ #t1{font-size:15px;padding:0 50px}#t2{font-size:11.5px;margin-top:1px;padding:0 50px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #dots{display:none}
+ #bar{flex:1 1 54%;border-top:0;border-bottom:0;border-left:1px solid var(--line)}
+ #bar>div{padding:4px 4px;gap:5px;font-size:.82em}
+}
 .lab{font-size:11px;color:#aab1c4;letter-spacing:.08em}
 #bar b{font-size:17px;font-weight:900;letter-spacing:.04em}
 .gold{color:var(--gold)}.mint{color:var(--mint)}
@@ -773,7 +783,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=67;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=68;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -787,6 +797,27 @@ addEventListener("pageshow",()=>setTimeout(resize,50));document.addEventListener
 let FRESH=0;function freshCanvas(){FRESH++;const n=document.createElement("canvas");n.id="c";cv.replaceWith(n);cv=n;ctx=cv.getContext("2d");resize();}
 cv.addEventListener("contextlost",()=>setTimeout(freshCanvas,100));
 
+/* ---------------- Poki build (poki/index.html sets window.__POKI before this script) ---------------- */
+const POKI=!!window.__POKI;
+const PK={on:false,ld:false,sent:false,play:false,ad:false,
+  init(){if(!POKI||!window.PokiSDK)return;const ok=()=>{PK.on=true;PK.fin();};try{PokiSDK.init().then(ok,ok);}catch(e){}},
+  fin(){if(PK.on&&PK.ld&&!PK.sent){PK.sent=true;try{PokiSDK.gameLoadingFinished();}catch(e){}}},
+  done(){PK.ld=true;PK.fin();},
+  tick(){if(!PK.on||PK.ad)return;const p=!cardOpen&&MODE!=="intro"&&phase!=="intro"&&!document.hidden;
+    if(p&&!PK.play){PK.play=true;try{PokiSDK.gameplayStart();}catch(e){}}else if(!p&&PK.play)PK.stop();},
+  stop(){if(PK.play){PK.play=false;try{PokiSDK.gameplayStop();}catch(e){}}},
+  // natural break (between holes, back to menu): Poki decides whether an ad actually shows
+  brk(){return new Promise(res=>{if(!PK.on||PK.ad){res();return;}PK.stop();PK.ad=true;sndApply();let f=false;
+    const end=()=>{if(f)return;f=true;PK.ad=false;sndApply();res();};
+    try{PokiSDK.commercialBreak(()=>{sndApply();}).then(end,end);}catch(e){end();}});}};
+PK.init();
+if(POKI){
+  // online extras (leaderboards, invites, challenges, device link) need our server, which Poki blocks: hide them
+  const st=document.createElement("style");st.textContent="#mInvite,#mPaste,#sLink,#dShare,#wkSend,#wkSend2,#cdShare,#mkCh,#mkCh2,#mChRes,.pkoff{display:none!important}";document.head.appendChild(st);
+  // keys and wheel must not scroll the Poki page; no input while an ad plays
+  addEventListener("keydown",e=>{if(PK.ad){e.preventDefault();e.stopImmediatePropagation();return;}if([" ","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();},true);
+  addEventListener("wheel",e=>e.preventDefault(),{passive:false});
+}
 /* ---------------- audio ---------------- */
 let AC=null;
 function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC;}
@@ -794,7 +825,7 @@ function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)
 const SNDK="golf-classic-sound";let SND=localStorage.getItem(SNDK)||"all";if(!["all","fx","off"].includes(SND))SND="all";
 let BUS=null;
 function bus(a,amb){if(!BUS||BUS.a!==a){const fx=a.createGain(),am=a.createGain();fx.connect(a.destination);am.connect(a.destination);BUS={a,fx,am};sndApply();}return amb?BUS.am:BUS.fx;}
-function sndApply(){if(!BUS)return;BUS.fx.gain.value=SND==="off"?0:1;BUS.am.gain.value=SND==="all"?1:0;}
+function sndApply(){if(!BUS)return;const ad=PK.ad;BUS.fx.gain.value=SND==="off"||ad?0:1;BUS.am.gain.value=SND==="all"&&!ad?1:0;}
 const SNDL={all:"🔊 Sound: on",fx:"🔉 Sound: shots only, no background",off:"🔇 Sound: off"};
 function sndCycle(){SND=SND==="all"?"fx":SND==="fx"?"off":"all";try{localStorage.setItem(SNDK,SND);}catch(e){}sndApply();return SNDL[SND];}
 function noise(dur,freq,q,gain){const a=ac();if(!a)return;const n=Math.floor(a.sampleRate*dur),buf=a.createBuffer(1,n,a.sampleRate),dd=buf.getChannelData(0);
@@ -1593,7 +1624,7 @@ function scoreTable(){
   HOLES.forEach((h,i)=>{if(i<firstHole)return;const s=scores[i];r+=`<tr><td>${i+1} · ${h.name}</td><td>${h.par}</td><td>${s!=null?`<span class="sc ${cls(s-h.par)}">${s}</span>`:"-"}</td></tr>`;if(s!=null){tp+=h.par;ts+=s;}});
   const d=ts-tp;return{html:r+`<tr><td><b>Total</b></td><td><b>${tp}</b></td><td><b>${ts} (${d===0?"E":(d>0?"+":"")+d})</b></td></tr></table>`,d,ts};
 }
-function openCard(title,sub,body,btn,fn){{const bx=document.querySelector(".box");if(bx)delete bx.dataset.cd;}$("cBtn").style.display=btn?"":"none";$("cT").textContent=title;$("cS").innerHTML=sub;$("cB").innerHTML=body;$("cBtn").textContent=btn;$("cBtn").onclick=()=>{ac();$("card").classList.remove("on");cardOpen=false;fn();};$("card").classList.add("on");cardOpen=true;}
+function openCard(title,sub,body,btn,fn){if(POKI&&/^(Next hole|Back to menu)$/.test(btn)){const f0=fn;fn=()=>PK.brk().then(f0);}{const bx=document.querySelector(".box");if(bx)delete bx.dataset.cd;}$("cBtn").style.display=btn?"":"none";$("cT").textContent=title;$("cS").innerHTML=sub;$("cB").innerHTML=body;$("cBtn").textContent=btn;$("cBtn").onclick=()=>{ac();$("card").classList.remove("on");cardOpen=false;fn();};$("card").classList.add("on");cardOpen=true;}
 function holeXP(){
   const d=strokes-HOLE.par;let x=10+(HOLE.par>=4&&HS.fw?3:0)+(HS.gir?5:0)+(strokes===1?250:d<=-2?60:d===-1?20:d===0?5:0)+(HS.bonus||0);
   return Math.round(x*TEES[TEE].mult*(MODE==="tour"?1:0.5));
@@ -2682,7 +2713,7 @@ function drawCloseUp(){
 /* ---------------- loop ---------------- */
 let last=performance.now();
 let FERR=0,FN=0;
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;if(!HOLE)return;
+function frame(now){requestAnimationFrame(frame);PK.tick();const dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;if(!HOLE)return;
   const w=innerWidth||W,h=innerHeight||H;if(Math.abs(w-W)>1||Math.abs(h-H)>1||!cv.width||!cv.height)resize();
   if(![cam.x,cam.y,cam.s].every(Number.isFinite)||cam.s<=0){cam.x=ball.x;cam.y=ball.y;cam.s=1.2;}
   if(![ball.x,ball.y].every(Number.isFinite)){ball.x=HOLE.tee.x;ball.y=HOLE.tee.y+0.5;ball.h=0;}
@@ -2929,12 +2960,12 @@ const LB_URL="https://scores-production-7a0bd4db.up.railway.app";
 function lbUid(){if(!PF.uid||!/^[a-z0-9]{8,40}$/.test(PF.uid)){PF.uid=Array.from({length:16},()=>"abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random()*36)]).join("");savePF();}return PF.uid;}
 function lbSubmit(b,p,v){PF.lbq=(PF.lbq||[]).filter(q=>!(q.b===b&&String(q.p)===String(p)&&q.v<=v));if(!(PF.lbq.some(q=>q.b===b&&String(q.p)===String(p))))PF.lbq.push({b,p:String(p),v});savePF();lbFlush();}
 let lbP=null;
-function lbFlush(){if(lbP)return lbP;if(!PF.name||!(PF.lbq||[]).length)return Promise.resolve();
+function lbFlush(){if(POKI)return Promise.resolve();if(lbP)return lbP;if(!PF.name||!(PF.lbq||[]).length)return Promise.resolve();
   lbP=(async()=>{try{for(const q of PF.lbq.slice()){const r=await fetch(LB_URL+"/score",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({b:q.b,p:q.p,v:q.v,uid:lbUid(),name:PF.name,g:PF.grp||""})});
     if(r.ok||r.status===400){PF.lbq=PF.lbq.filter(x=>x!==q);savePF();}}}catch(e){}lbP=null;})();return lbP;}
-async function lbGet(b,p,g){const r=await fetch(`${LB_URL}/board?b=${b}&p=${encodeURIComponent(p)}&g=${encodeURIComponent(g||"")}&uid=${lbUid()}`);if(!r.ok)throw 0;return r.json();}
+async function lbGet(b,p,g){if(POKI)throw 0;const r=await fetch(`${LB_URL}/board?b=${b}&p=${encodeURIComponent(p)}&g=${encodeURIComponent(g||"")}&uid=${lbUid()}`);if(!r.ok)throw 0;return r.json();}
 // ---- invite a friend: short link, share sheet and a QR code to scan off the screen ----
-function inviteLink(withGrp){return PAGES_URL+(withGrp&&PF.grp?"#g="+PF.grp:"");}
+function inviteLink(withGrp){return baseURL()+(withGrp&&PF.grp?"#g="+PF.grp:"");}
 function qrCanvas(text,px){const q=qrcode(0,"M");q.addData(text);q.make();const n=q.getModuleCount(),m=2,k=Math.max(2,Math.floor(px/(n+m*2))),c=document.createElement("canvas");
   c.width=c.height=(n+m*2)*k;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.fillStyle="#141a2b";
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+m)*k,(y+m)*k,k,k);return c;}
@@ -2994,7 +3025,7 @@ async function syGet(c,v){const r=await fetch(`${LB_URL}/sync?c=${c}${v!=null?"&
 async function syPost(path,body,keep){const r=await fetch(LB_URL+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),keepalive:!!keep});return{st:r.status,j:await r.json().catch(()=>({}))};}
 function syReload(msg){try{sessionStorage.setItem("golf-sync-msg",msg);let rl=[];try{rl=JSON.parse(sessionStorage.getItem("golf-sync-rl")||"[]");}catch(e){}rl.push(Date.now());sessionStorage.setItem("golf-sync-rl",JSON.stringify(rl.slice(-5)));}catch(e){}location.reload();}
 let syBusy=null,syPend=false;
-function sync(why){if(!LNK)return Promise.resolve();if(syBusy)return syBusy;syBusy=(async()=>{try{await syRun(why);}catch(e){}syBusy=null;})();return syBusy;}
+function sync(why){if(POKI||!LNK)return Promise.resolve();if(syBusy)return syBusy;syBusy=(async()=>{try{await syRun(why);}catch(e){}syBusy=null;})();return syBusy;}
 async function syRun(why){
   for(let tries=0;tries<3;tries++){
     if(!LNK)return;
@@ -3050,7 +3081,7 @@ setInterval(()=>{if(LNK&&!document.hidden)sync("tick");},20000);
 addEventListener("visibilitychange",()=>{if(!LNK)return;if(document.hidden)sync("hide");else sync("show");});
 addEventListener("pagehide",()=>{if(LNK)sync("hide");});
 // a leaderboard block inside a card: group tab (if a code is set) and everyone tab
-function lbBlock(id){return `<div class="plab" style="display:flex;align-items:center;gap:6px">🏆 Leaderboard<span style="flex:1"></span><button class="chip${PF.grp?" on":""}" id="${id}G" style="padding:3px 9px;font-size:11px">${PF.grp?esc(PF.grp):"Group"}</button><button class="chip${PF.grp?"":" on"}" id="${id}E" style="padding:3px 9px;font-size:11px">Everyone</button></div><div id="${id}" style="font-size:13px;color:#c3c9da;min-height:40px">Loading…</div>`;}
+function lbBlock(id){return (POKI?'<div class="pkoff">':"")+`<div class="plab" style="display:flex;align-items:center;gap:6px">🏆 Leaderboard<span style="flex:1"></span><button class="chip${PF.grp?" on":""}" id="${id}G" style="padding:3px 9px;font-size:11px">${PF.grp?esc(PF.grp):"Group"}</button><button class="chip${PF.grp?"":" on"}" id="${id}E" style="padding:3px 9px;font-size:11px">Everyone</button></div><div id="${id}" style="font-size:13px;color:#c3c9da;min-height:40px">Loading…</div>`+(POKI?"</div>":"");}
 function lbWire(id,b,p,fmt){let g=PF.grp?PF.grp:"";const box=$(id);if(!box)return;
   const set=gg=>{g=gg;$(id+"G").textContent=PF.grp||"Group";$(id+"G").classList.toggle("on",!!g);$(id+"E").classList.toggle("on",!g);load();};
   const load=async()=>{box.innerHTML="Loading…";await lbFlush();
@@ -3407,7 +3438,7 @@ async function cdPack(o){const j=new TextEncoder().encode(JSON.stringify(cdDelta
 async function cdUnpack(t){let b=unb64u(t.slice(1));if(t[0]==="z")b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
   return cdDelta(JSON.parse(new TextDecoder().decode(b)),-1);}
 const withTO=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),ms))]);
-async function cdUpload(tok){try{const r=await withTO(fetch(LB_URL+"/course",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({z:tok})}),4000);const j=await r.json();return j&&j.id||null;}catch(e){return null;}}
+async function cdUpload(tok){if(POKI)return null;try{const r=await withTO(fetch(LB_URL+"/course",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({z:tok})}),4000);const j=await r.json();return j&&j.id||null;}catch(e){return null;}}
 async function cdFetch(id){const r=await withTO(fetch(LB_URL+"/course?id="+encodeURIComponent(id)),6000);if(!r.ok)throw new Error("missing");const j=await r.json();return j.z;}
 // share a link that takes a moment to build: share straight away if quick, otherwise offer a button (phones need a fresh tap to open the share sheet)
 async function shareLater(text,make){const t0=Date.now();toast("Making your link…");let url;try{url=await make();}catch(e){toast("Couldn't make the link");return;}
@@ -3464,12 +3495,12 @@ function chNewId(){return Array.from({length:10},()=>"abcdefghijkmnpqrstuvwxyz23
 function chRemember(ci,o){PF.sch=(PF.sch||[]).filter(x=>Date.now()-x.t<40*864e5);PF.sch.push({ci,...o,t:Date.now(),res:[],seen:[]});if(PF.sch.length>30)PF.sch.shift();savePF();}
 function chQueue(r){PF.chq=(PF.chq||[]).filter(q=>q.ci!==r.ci);PF.chq.push(r);savePF();chFlush();}
 let chP=null;
-function chFlush(){if(chP)return chP;if(!(PF.chq||[]).length)return Promise.resolve();
+function chFlush(){if(POKI)return Promise.resolve();if(chP)return chP;if(!(PF.chq||[]).length)return Promise.resolve();
   chP=(async()=>{try{for(const q of PF.chq.slice()){const r=await fetch(LB_URL+"/chres",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...q,uid:lbUid()})});
     if(r.ok||r.status===400){PF.chq=PF.chq.filter(x=>x!==q);savePF();}}}catch(e){}chP=null;})();return chP;}
 const chUnseen=()=>(PF.sch||[]).reduce((n,x)=>n+(x.res||[]).filter(r=>!(x.seen||[]).includes(r.k)).length,0);
 const chAny=()=>(PF.sch||[]).some(x=>(x.res||[]).length);
-async function chPoll(){chFlush();const L=(PF.sch||[]).filter(x=>Date.now()-x.t<40*864e5);if(!L.length)return 0;
+async function chPoll(){if(POKI)return 0;chFlush();const L=(PF.sch||[]).filter(x=>Date.now()-x.t<40*864e5);if(!L.length)return 0;
   try{const r=await fetch(LB_URL+"/chres?ids="+L.map(x=>x.ci).join(","));if(r.ok){const d=await r.json();
     for(const x of L){const rs=d.r&&d.r[x.ci];if(rs)x.res=rs.map(v=>({k:v.u+"|"+v.t,nm:v.nm,sc:v.sc,t:v.t}));}savePF();}}catch(e){}
   return chUnseen();}
@@ -3876,9 +3907,10 @@ let LINK_IN_BROWSER=null;
 {const gm=/^#g=([A-Za-z0-9]{1,12})$/.exec(location.hash);if(gm){history.replaceState(null,"",location.pathname+location.search);const g=gm[1].toUpperCase();
   if(!PF.grp){PF.grp=g;savePF();setTimeout(()=>toast(`🏆 You're in the ${g} group on the leaderboards`),900);}else if(PF.grp!==g)setTimeout(()=>toast(`Your friend's group is ${g}. Change groups from any leaderboard`),900);}}
 if(/^#(wk|ch|cd|cz|cs)=/.test(location.hash)){const full=location.href;history.replaceState(null,"",location.pathname+location.search);if(!isApp()&&/^https?:/.test(location.protocol))LINK_IN_BROWSER=full;openLinkHash(full.slice(full.indexOf("#")));}
-if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});}
+if(!POKI&&"serviceWorker" in navigator&&/^https?:/.test(location.protocol)){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});}
 requestAnimationFrame(frame);
 window.__golf={ev:s=>eval(s),get carev(){return CAREV},scr:()=>({bx:SX(ball.x),by:SY(ball.y),px:SX(HOLE.pin.x),py:SY(HOLE.pin.y)}),startTutorial:()=>startTutorial(),get tut(){return TUT&&{k:TUT.k,n:TUT.n}},get cu(){return CU},get state(){return{phase,lie,strokes,ball:{...ball},HI,scores:scores.slice()}},get HOLES(){return HOLES},surfaceAt:(x,y)=>surfaceAt(x,y),simPutt,takeShot,computeAim,setSpin:v=>{spinSel=v;},setCourse:c=>{setCourse(c);startHole(0);},setBall:(x,y)=>{ball.x=x;ball.y=y;lie=surfaceAt(x,y);phase="aim";updateHUD();}};
+setTimeout(()=>PK.done(),300);
 })();
 </script>
 </body>

@@ -2,7 +2,7 @@
 // The game page is fetched network-first (with a short timeout) so a new build shows on the next launch;
 // everything else is served from cache and refreshed in the background. Fetches skip the browser's HTTP cache,
 // which otherwise kept handing back the previous build for up to 10 minutes after an update.
-const CACHE="golf-classic-v67";
+const CACHE="golf-classic-v68";
 const FILES=["./","index.html","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"})))));self.skipWaiting();});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
