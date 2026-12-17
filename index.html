@@ -770,7 +770,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=61;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=62;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -2538,7 +2538,7 @@ function shade(hex,a){const n=parseInt(hex.slice(1),16),c=v=>Math.max(0,Math.min
 function drawLandCam(){
   if(!LC)return;
   const fade=Math.min(1,LC.t/0.25)*(LC.end!=null?Math.max(0,1-(LC.t-LC.end-0.4)/0.4):1);if(fade<=0)return;
-  const px=10,pw=W-20,ph=Math.min((H-topH)*0.46,pw*0.78),py=topH+8,f=pw*0.95,hy=py+ph*0.3,cx=px+pw/2,{C,u,r,hc}=LC;
+  const ph=Math.min((H-topH)*0.46,(W-20)*0.78),pw=Math.min(W-20,ph*1.45),px=(W-pw)/2,py=topH+8,f=Math.min(pw*0.95,ph*1.22),hy=py+ph*0.3,cx=px+pw/2,{C,u,r,hc}=LC;
   const proj=(x,y,z)=>{const rx=x-C.x,ry=y-C.y,fw=rx*u.x+ry*u.y;if(fw<0.5)return null;const lt=rx*r.x+ry*r.y;return{x:cx+lt*f/fw,y:hy+(hc-z)*f/fw,k:f/fw,fw,lt};};
   ctx.save();ctx.globalAlpha=fade;
   ctx.fillStyle="rgba(0,0,0,.35)";rrect(px-2,py+4,pw+4,ph+4,16);ctx.fill();
@@ -2590,7 +2590,7 @@ function tree3(t,p){
 function drawCloseUp(){
   if(!CU)return;
   const fade=Math.min(1,CU.t/0.2)*(CU.end!=null?Math.max(0,1-(CU.t-CU.end-0.5)/0.4):1)*(CU.drop?Math.max(0,1-(CU.drop.t-1.1)/0.4):1);if(fade<=0)return;
-  const px=14,pw=W-28,ph=Math.min(230,pw*0.62),py=topH+10,u=CU.u,D=2.4,hC=0.7,f=pw*1.1,hy=py+ph*0.28,cx=px+pw/2;
+  const ph=Math.min(230,(W-28)*0.62),pw=Math.min(W-28,ph*1.8),px=(W-pw)/2,py=topH+10,u=CU.u,D=2.4,hC=0.7,f=Math.min(pw*1.1,ph*1.77),hy=py+ph*0.28,cx=px+pw/2;
   const camX=HOLE.pin.x+u.x*D,camY=HOLE.pin.y+u.y*D; // behind the cup, looking back down the line at the ball
   const proj=(x,y,z)=>{const rx=x-camX,ry=y-camY,fw=-(rx*u.x+ry*u.y),lat=-(rx*u.y-ry*u.x);return fw<0.2?null:{x:cx+lat*f/fw,y:hy+(hC-z)*f/fw,k:f/fw,fw};};
   ctx.save();ctx.globalAlpha=fade;
