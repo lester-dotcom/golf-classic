@@ -773,7 +773,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=64;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=65;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1471,11 +1471,23 @@ function treePredict(a,off,bm){
   for(let k=1;k<=N;k++){const s=k/N,q=4*s*(1-s),x=sx+dx*s+wx*s*s+bx*q,y=sy+dy*s+wy*s*s+by*q,h=4*apex*s*(1-s);
     for(const t of T){const ddx=x-t.x,ddy=y-t.y,d2=ddx*ddx+ddy*ddy;if(d2<t.r*t.r&&h<t.h&&!(ty==="punch"&&h<t.h*0.4&&d2>(t.r*0.28)**2))return{x,y};}}
   return null;}
-cv.addEventListener("pointerdown",e=>{ac();if(phase==="timing"){resolveTiming();return;}if(LC&&LC.end==null){LC.end=LC.t-0.4;return;}if(phase==="aim"&&!drag&&miniTap(e))return;if(phase!=="aim"||drag||cardOpen||(TUT&&TUT.block))return;
-  drag={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY};lastAim=null;try{cv.setPointerCapture(e.pointerId);}catch(_){}});
+cv.addEventListener("pointerdown",e=>{ac();if(phase==="timing"){resolveTiming();return;}if(LC&&LC.end==null){LC.end=LC.t-0.4;return;}if(phase==="aim"&&(!drag||drag.lock)&&miniTap(e))return;if(phase!=="aim"||cardOpen||(TUT&&TUT.block))return;
+  if(drag&&drag.lock){const vx=drag.x-drag.x0,vy=drag.y-drag.y0; // mouse: pick the locked aim back up (drag to adjust, or just click to hit)
+    drag={id:e.pointerId,mouse:true,re:true,x0:e.clientX-vx,y0:e.clientY-vy,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};try{cv.setPointerCapture(e.pointerId);}catch(_){}return;}
+  if(drag)return;
+  drag={id:e.pointerId,mouse:e.pointerType==="mouse"&&!TUT,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};lastAim=null;try{cv.setPointerCapture(e.pointerId);}catch(_){}});
 cv.addEventListener("pointermove",e=>{if(drag&&e.pointerId===drag.id){drag.x=e.clientX;drag.y=e.clientY;}});
-cv.addEventListener("pointerup",e=>{if(!drag||e.pointerId!==drag.id)return;const a=lastAim;drag=null;lastAim=null;if(a&&!a.ok&&TUT)tutEv("cancel");if(a&&a.ok&&phase==="aim"){if(proOn()&&!a.putt)startTiming(a);else takeShot(a);}});
-cv.addEventListener("pointercancel",()=>{drag=null;lastAim=null;});
+function fireAim(){const a=lastAim;drag=null;lastAim=null;if(a&&!a.ok&&TUT)tutEv("cancel");if(a&&a.ok&&phase==="aim"){if(proOn()&&!a.putt)startTiming(a);else takeShot(a);}}
+// with a mouse or trackpad, letting go only locks the aim (a trackpad lets go whenever you lift a finger); a click, Space or Enter hits, Esc cancels
+cv.addEventListener("pointerup",e=>{if(!drag||e.pointerId!==drag.id)return;
+  if(drag.mouse){const a=lastAim,moved=Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy);
+    if(drag.re&&moved<6){fireAim();return;}
+    if(a&&a.ok){drag.lock=true;drag.id=null;return;}
+    drag=null;lastAim=null;return;}
+  fireAim();});
+cv.addEventListener("pointercancel",()=>{if(drag&&drag.lock)return;drag=null;lastAim=null;});
+addEventListener("keydown",e=>{if(!drag||!drag.lock||phase!=="aim"||cardOpen)return;
+  if(e.key===" "||e.key==="Enter"){e.preventDefault();fireAim();}else if(e.key==="Escape"){drag=null;lastAim=null;}});
 $("birds").addEventListener("click",()=>{birds=!birds;if(birds)setGview(false);$("birds").textContent=birds?"⛳ Back to ball":"🦅 Bird’s-eye";});
 $("replay").addEventListener("click",()=>{if(!snap||phase!=="aim"||MODE!=="prac"||REPS<=0)return;REPS--;ball.x=snap.x;ball.y=snap.y;ball.h=0;lie=snap.lie;strokes=snap.strokes;snap=null;trail=[];hideReplay();updateHUD();});
 
@@ -2399,6 +2411,8 @@ function shotPanel(l1,l2,col){
 }
 function drawAim(){
   const a=lastAim;if(!a)return;const bx=SX(ball.x),by=SY(ball.y),s=cam.s;
+  if(drag.lock){const t="🖱️ Click to hit  ·  drag to adjust  ·  Esc to cancel";ctx.font="800 13px system-ui,-apple-system,sans-serif";const tw=ctx.measureText(t).width+28,hx=W/2-tw/2,hy=H-58-safeB;
+    ctx.fillStyle="rgba(20,26,43,.85)";rrect(hx,hy,tw,32,16);ctx.fill();ctx.fillStyle="#ffd84a";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(t,W/2,hy+16.5);}
   // cancel zone where the drag started
   const ox=drag.x0,oy=drag.y0,inC=!a.ok;
   ctx.setLineDash([6,5]);ctx.lineWidth=2.5;ctx.strokeStyle=inC?"rgba(255,120,110,.95)":"rgba(255,255,255,.55)";ctx.beginPath();ctx.arc(ox,oy,CANCEL_R,0,7);ctx.stroke();ctx.setLineDash([]);
