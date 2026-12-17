@@ -770,7 +770,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=60;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=61;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -2418,7 +2418,7 @@ function drawAim(){
     ctx.fillStyle=tc;ctx.strokeStyle="rgba(30,30,30,.45)";ctx.lineWidth=2;ctx.beginPath();
     ctx.moveTo(p1[0]+tux*12,p1[1]+tuy*12);ctx.lineTo(p1[0]+hx2*8,p1[1]+hy2*8);ctx.lineTo(p1[0]-hx2*8,p1[1]-hy2*8);ctx.closePath();ctx.stroke();ctx.fill();
     // club, carry and pin distance live in a fixed panel at the top, never under your finger
-    shotPanel(`${a.club.n}${shotName(spinSel,shapeSel,shotType)?" · "+shotName(spinSel,shapeSel,shotType):""} · `+(a.tot?`${Math.round(a.tot)}y`:`Carry ${Math.round(a.carry)}y`),a.tree?"🌲 That line hits a tree":a.near?"🌲 Tight to the trees: a small miss could clip them":a.tot?`${pinTxt} · carry ${Math.round(a.carry)}y, then runs ${Math.round(a.tot-a.carry)}y on the flat`:pinTxt+(a.power>0.93?" · ⚠ full power":""),a.tree?"#ff7a6a":a.near?"#ffc35a":null);
+    shotPanel(`${a.club.n}${shotName(spinSel,shapeSel,shotType)?" · "+shotName(spinSel,shapeSel,shotType):""} · Carry ${Math.round(a.carry)}y`,a.tree?"🌲 That line hits a tree":a.near?"🌲 Tight to the trees: a small miss could clip them":pinTxt+(a.power>0.93?" · ⚠ full power":""),a.tree?"#ff7a6a":a.near?"#ffc35a":null);
   }
 }
 // draws and fades only: where the ball lands with no wind or slope (you still judge those), the faint curved route,
@@ -3549,7 +3549,7 @@ function howMenu(tab){if(tab)HOWTAB=tab;
      "Your drag still sets where the ball <b>lands</b>: the arrow points straight at it. With a draw or fade a <b>target</b> appears where it lands in still air, with the curved route dotted in. Wind and slope aren't included, so you still judge those.",
      "The target's rings show where a strike can finish: <b style='color:#6dff6a'>green</b> for a pure one, <b style='color:#ffb238'>amber</b> and <b style='color:#ff6a5a'>red</b> for worse. Big shapes are harder to control, so the rings grow. The <b>Shot shaping</b> skill and better clubs bend it further and more reliably.",
      "With the <b>Pro swing</b> timing bar, stopping early or late adds unwanted curve as well as a push or pull.",
-     "The <b>back nine</b> on every course is built for this: big doglegs with trees on the inside of each bend.","Tap <b>⛳ Green</b> any time before a full shot to zoom in on the green: the arrows point downhill, the way the ball will break, and get bigger and more orange where it's steeper. Away from the tee there's also a <b>shot button</b> that opens a picker. <b>Chip</b> is a low runner for round the green. Every club goes up to 35y; pick the club for the split: PW carries half and runs half, 9 iron 40/60, 8 iron a third and two thirds, 7 iron a quarter and three quarters. <b>Pitch</b> covers 10 to 55y with a gap wedge, carrying 75% and running 25%. The banner shows the carry and run on flat ground: slopes, rough and firm or soft greens change it. <b>Punch</b> keeps it low and running, slipping under branches (not trunks), and <b>Flop</b> goes high and soft, up to 55 yards, and stops quickly."]),
+     "The <b>back nine</b> on every course is built for this: big doglegs with trees on the inside of each bend.","Tap <b>⛳ Green</b> any time before a full shot to zoom in on the green: the arrows point downhill, the way the ball will break, and get bigger and more orange where it's steeper. Away from the tee there's also a <b>shot button</b> that opens a picker. <b>Chip</b> is a low runner for round the green. Every club goes up to 35y; pick the club for the split: PW carries half and runs half, 9 iron 40/60, 8 iron a third and two thirds, 7 iron a quarter and three quarters. <b>Pitch</b> covers 10 to 55y with a gap wedge, carrying 75% and running 25%. The banner only shows the carry, so judging the run is up to you: slopes, rough and firm or soft greens all change it. <b>Punch</b> keeps it low and running, slipping under branches (not trunks), and <b>Flop</b> goes high and soft, up to 55 yards, and stops quickly."]),
    putt:ul(["On the green the line <b>wobbles</b>. Let go when it turns <b style='color:#6dff6a'>green</b> and the putt drops.",
      "The longer you pull, the harder you hit it. The line shows where the ball will roll, slopes included.",
      "Inside about 4 feet, a <b>Tap in</b> button appears: one tap and it's in.",
