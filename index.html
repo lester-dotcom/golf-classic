@@ -55,6 +55,7 @@ canvas{position:fixed;left:0;top:0;display:block}
 button{font-family:inherit;cursor:pointer}
 #tapBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:4;display:none;background:var(--gold);color:#2a2410;border:0;border-radius:30px;padding:12px 26px;font-size:18px;font-weight:800;box-shadow:0 4px 0 #b8952a}
 #birds{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:4;background:rgba(31,38,56,.92);color:#fff;border:2px solid #3b4563;border-radius:30px;padding:10px 18px;font-size:16px;font-weight:700}
+#mull{position:fixed;left:12px;bottom:calc(214px + env(safe-area-inset-bottom));z-index:4;background:var(--gold);color:#2a2410;border:3px solid #d9b23a;border-radius:26px;padding:7px 16px;display:none;flex-direction:column;align-items:center;line-height:1.15;box-shadow:0 3px 0 #b8952a}#mull span{font-size:11px;font-weight:600}
 #replay{position:fixed;left:12px;bottom:calc(214px + env(safe-area-inset-bottom));z-index:4;background:#f29a3a;color:#fff;border:3px solid #d97a1c;border-radius:26px;padding:7px 16px;display:none;flex-direction:column;align-items:center;line-height:1.15;box-shadow:0 3px 0 #b8611a}
 #replay b{font-size:17px}#replay span{font-size:12px;opacity:.95}
 #toast{z-index:30 !important;max-width:92vw;overflow:hidden;text-overflow:ellipsis;position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;background:rgba(22,28,42,.88);border-radius:22px;padding:9px 18px;font:600 16px ui-monospace,Menlo,monospace;white-space:normal;text-align:center;width:max-content;line-height:1.3;opacity:0;transition:opacity .3s;pointer-events:none}
@@ -159,7 +160,7 @@ button{font-family:inherit;cursor:pointer}
 <button id="tapBtn">👆 Tap in</button><button id="birds">🦅 Bird’s-eye</button>
 <button id="spinBtn"><span class="sball"><span id="sArrow" class="sdot"></span></span><span id="sLab">Spin</span></button>
 <div id="spinMenu"></div><div id="shotMenu"></div><button id="greenBtn"><span class="si">⛳</span><span id="greenLab">Green</span></button><button id="shotBtn"><span class="si" id="shotIc">🏌️</span><span id="shotLab">Normal</span></button>
-<button id="replay"><b>Replay shot</b><span>same lie &amp; wind</span></button>
+<button id="replay"><b>Replay shot</b><span>same lie &amp; wind</span></button><button id="mull"><b>🎬 Mulligan</b><span>watch an ad, take it again</span></button>
 <div id="toast"></div>
 <div id="call"></div><div id="recFlash"></div>
 <div id="achT"></div>
@@ -783,7 +784,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=68;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=69;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -809,7 +810,12 @@ const PK={on:false,ld:false,sent:false,play:false,ad:false,
   // natural break (between holes, back to menu): Poki decides whether an ad actually shows
   brk(){return new Promise(res=>{if(!PK.on||PK.ad){res();return;}PK.stop();PK.ad=true;sndApply();let f=false;
     const end=()=>{if(f)return;f=true;PK.ad=false;sndApply();res();};
-    try{PokiSDK.commercialBreak(()=>{sndApply();}).then(end,end);}catch(e){end();}});}};
+    try{PokiSDK.commercialBreak(()=>{sndApply();}).then(end,end);}catch(e){end();}});},
+  // player-chosen ad for a reward: resolves true only if the ad finished
+  reward(size){return new Promise(res=>{if(!PK.on||PK.ad){res(false);return;}PK.stop();PK.ad=true;sndApply();let f=false;
+    const end=ok=>{if(f)return;f=true;PK.ad=false;sndApply();res(ok===true);};
+    try{PokiSDK.rewardedBreak({size:size||"medium"}).then(end,()=>end(false));}catch(e){end(false);}});},
+  mh:-1};
 PK.init();
 if(POKI){
   // online extras (leaderboards, invites, challenges, device link) need our server, which Poki blocks: hide them
@@ -1202,7 +1208,7 @@ function placePin(i){const h=HOLE;h.pin={...h.pin0};h.pinLab="";if(RSEED==null)r
     if(!ok)continue;h.pin={x,y};const al=(x-gx)*ux+(y-gy)*uy,lt=(x-gx)*uy-(y-gy)*ux,q=h.green.r*0.28;
     h.pinLab=[al<-q?"Front":al>q?"Back":"",lt>q?"right":lt<-q?"left":""].filter(Boolean).join(" ")||"Middle";h.pinLab=h.pinLab[0].toUpperCase()+h.pinLab.slice(1);return;}}
 function startHole(i){
-  CU=null;LC=null;GA=null;HI=i;HOLE=HOLES[i];placePin(i);strokes=0;lie="tee";phase="aim";snap=null;trail=[];splash=null;birds=false;$("birds").textContent="🦅 Bird’s-eye";setGview(false);
+  CU=null;LC=null;GA=null;HI=i;HOLE=HOLES[i];placePin(i);PK.mh=-1;strokes=0;lie="tee";phase="aim";snap=null;trail=[];splash=null;birds=false;$("birds").textContent="🦅 Bird’s-eye";setGview(false);
   ball.x=HOLE.tee.x;ball.y=HOLE.tee.y+0.5;ball.h=0;
   if(RW[i])WIND={...RW[i]};else{
   const lv=WX.wind==='random'?(TH.windy?['breezy','strong','strong','breezy']:['calm','light','light','breezy','breezy','strong'])[Math.floor(Math.random()*(TH.windy?4:6))]:WX.wind,rg=WINDLV[lv];
@@ -1408,7 +1414,7 @@ function update(dt){
   time+=dt;updCritters(dt);
   if(phase==="flight")updFlight(dt);
   else if(phase==="roll")updRoll(dt);
-  else if(phase==="penalty"){timer-=dt;if(timer<=0&&MODE==="mini"){phase="minidone";miniNext(null);}else if(timer<=0&&MODE==="daily"){phase="dailydone";dailyCard(null,false);}else if(timer<=0){strokes++;ball.x=snap.x;ball.y=snap.y;lie=snap.lie;splash=null;phase="aim";updateHUD();showReplay();}}
+  else if(phase==="penalty"){timer-=dt;if(timer<=0&&MODE==="mini"){phase="minidone";miniNext(null);}else if(timer<=0&&MODE==="daily"){phase="dailydone";dailyCard(null,false);}else if(timer<=0){strokes++;ball.x=snap.x;ball.y=snap.y;lie=snap.lie;splash=null;phase="aim";updateHUD();showReplay();showMull();}}
   else if(phase==="holed"){sinkT+=dt;timer-=dt;if(timer<=0&&!cardOpen)holeCard();}
   if(splash)splash.t+=dt;
   if(GF)GF.t+=dt;
@@ -1520,6 +1526,8 @@ cv.addEventListener("pointercancel",()=>{if(drag&&drag.lock)return;drag=null;las
 addEventListener("keydown",e=>{if(!drag||!drag.lock||phase!=="aim"||cardOpen)return;
   if(e.key===" "||e.key==="Enter"){e.preventDefault();fireAim();}else if(e.key==="Escape"){drag=null;lastAim=null;}});
 $("birds").addEventListener("click",()=>{birds=!birds;if(birds)setGview(false);$("birds").textContent=birds?"⛳ Back to ball":"🦅 Bird’s-eye";});
+$("mull").addEventListener("click",()=>{if(!snap||phase!=="aim"||PK.ad)return;ac();const m=$("mull");m.style.display="none";const s0=snap,h0=HI;
+  PK.reward("small").then(ok=>{if(!ok){toast("No ad available right now");return;}if(HI!==h0||phase!=="aim")return;PK.mh=HI;ball.x=s0.x;ball.y=s0.y;ball.h=0;lie=s0.lie;strokes=s0.strokes;snap=null;trail=[];updateHUD();toast("Mulligan! Penalty wiped, take it again");});});
 $("replay").addEventListener("click",()=>{if(!snap||phase!=="aim"||MODE!=="prac"||REPS<=0)return;REPS--;ball.x=snap.x;ball.y=snap.y;ball.h=0;lie=snap.lie;strokes=snap.strokes;snap=null;trail=[];hideReplay();updateHUD();});
 
 /* ---------------- pro swing: stop the marker in the green zone ---------------- */
@@ -1602,7 +1610,9 @@ $("spinBtn").addEventListener("click",()=>{$("shotMenu").classList.remove("on");
 let toastT=null;
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),2300);}
 function showReplay(){if(snap&&MODE==="prac"&&REPS>0){$("replay").querySelector("span").textContent=`same lie & wind · ${REPS===Infinity?"unlimited":REPS+" left"}`;$("replay").style.display="flex";}}
-function hideReplay(){$("replay").style.display="none";}
+function hideReplay(){$("replay").style.display="none";const m=$("mull");if(m)m.style.display="none";}
+// Poki only: after water or out of bounds, one ad-paid mulligan per hole (not in daily, weekly, challenges, mini games or pass & play)
+function showMull(){if(!PK.on||!snap||PK.mh===HI||!(MODE==="tour"||(MODE==="prac"&&!(REPS>0))))return;$("mull").style.display="flex";}
 function cls(diff){return diff<0?"under":diff===0?"par":"over";}
 function updateHUD(){
   const shot=phase==="aim"?strokes+1:strokes;
@@ -1677,16 +1687,21 @@ function holeCard(){
       const mjRounds=wasMajor?[...(MJ.rounds||[]),t.ts]:null;if(wasMajor){MJ=null;saveMJ();}
       const carH=CAREV!=null?careerAfter(rows):"";
       openCard(me.pos===1?(wasMajor?"🏆 MAJOR CHAMPION!":"🏆 CHAMPION!"):`Finished ${posTxt(me)}`,wasMajor?`${TIER.name} · ${mjRounds.join(" + ")} = ${mjRounds.reduce((a,b)=>a+b,0)} (${tp(me.tp)})`:`${TIER.name} · ${t.ts} shots (${tp(t.d)})`,
-        clipBtnHtml()+cardBtnHtml()+`<button class="mbtn gold" id="mkCh2"><b>📨 Challenge a friend</b><span>Same course, tees, weather and wind</span></button><div style="height:8px"></div><div class="tiles">${tile("Prize",money(prize))}${tile("XP earned","+"+RXP)}${tile("Level",PF.level,RUPS?`+${RUPS} this round`:"")}</div>`+carH+newly+best+boardHtml(rows,10)+rs+t.html,carH?"Season table":"Back to menu",carH?()=>careerMenu():mainMenu);
-      setTimeout(()=>{const b=$("mkCh2");if(b)b.onclick=()=>sendChallenge(null);},0);wireClip();wireCard();
+        dblHtml(prize,RXP)+clipBtnHtml()+cardBtnHtml()+`<button class="mbtn gold" id="mkCh2"><b>📨 Challenge a friend</b><span>Same course, tees, weather and wind</span></button><div style="height:8px"></div><div class="tiles">${tile("Prize",money(prize))}${tile("XP earned","+"+RXP)}${tile("Level",PF.level,RUPS?`+${RUPS} this round`:"")}</div>`+carH+newly+best+boardHtml(rows,10)+rs+t.html,carH?"Season table":"Back to menu",carH?()=>careerMenu():mainMenu);
+      setTimeout(()=>{const b=$("mkCh2");if(b)b.onclick=()=>sendChallenge(null);},0);wireClip();wireCard();dblWire(prize,RXP);
       return;
     }
     if(MODE==="challenge"&&CH)return challengeEnd(t);
     const chBtn=clipBtnHtml()+cardBtnHtml()+(full?`<button class="mbtn gold" id="mkCh"><b>📨 Challenge a friend</b><span>Send a link to play this exact round: same course, tees, weather and wind</span></button>`:"");
     setTimeout(()=>{const b=$("mkCh");if(b)b.onclick=()=>sendChallenge(null);},0);wireClip();wireCard();
-    openCard(MODE==="tour"?"TOURNAMENT OVER":"ROUND COMPLETE",`${t.ts} shots · ${t.d===0?"level par":t.d<0?(-t.d)+" under par":t.d+" over par"}`+(full?"":"<br><span style='font-size:12px'>Partial round, not counted for best round</span>"),`<div class="tiles">${tile("XP earned","+"+RXP,"practice: half XP")}${tile("Level",PF.level)}${tile("Money",money(PF.money))}</div>`+chBtn+best+rs+t.html,"Back to menu",mainMenu);
+    openCard(MODE==="tour"?"TOURNAMENT OVER":"ROUND COMPLETE",`${t.ts} shots · ${t.d===0?"level par":t.d<0?(-t.d)+" under par":t.d+" over par"}`+(full?"":"<br><span style='font-size:12px'>Partial round, not counted for best round</span>"),`<div class="tiles">${tile("XP earned","+"+RXP,"practice: half XP")}${tile("Level",PF.level)}${tile("Money",money(PF.money))}</div>`+dblHtml(0,RXP)+chBtn+best+rs+t.html,"Back to menu",mainMenu);dblWire(0,RXP);
   }
 }
+// Poki only: watch an ad to double what this round paid out
+function dblHtml(c,x){return PK.on&&(c>0||x>0)?`<button class="mbtn gold" id="pkDbl"><b>🎬 Double your ${c>0?"winnings":"XP"}</b><span>Watch an ad for another ${[c>0?money(c):"",x>0?"+"+x+" XP":""].filter(Boolean).join(" and ")}</span></button>`:"";}
+function dblWire(c,x){setTimeout(()=>{const b=$("pkDbl");if(!b)return;b.onclick=()=>{if(b.dataset.done)return;ac();b.disabled=true;
+  PK.reward("medium").then(ok=>{if(!ok){b.disabled=false;toast("No ad available right now");return;}b.dataset.done=1;if(c>0)PF.money+=c;const up=x>0?addXP(x):0;savePF();if(up)setTimeout(fanfare,200);
+    b.classList.remove("gold");b.innerHTML=`<b>✅ Doubled!</b><span>${[c>0?"+"+money(c):"",x>0?"+"+x+" XP":""].filter(Boolean).join(" · ")}</span>`;});};},0);}
 function tile(l,v,sub){return `<div class="tile"><div class="tv">${v}</div><div class="tl">${l}</div>${sub?`<div class="ts">${sub}</div>`:""}</div>`;}
 function backupCard(){
   const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("parkland-classic"))data[k]=localStorage.getItem(k);}
