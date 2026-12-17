@@ -1,6 +1,6 @@
 {
-  "name": "Golf Classic",
-  "short_name": "Golf",
+  "name": "Divot Days",
+  "short_name": "Divot Days",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

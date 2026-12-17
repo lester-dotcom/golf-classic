@@ -1,4 +1,4 @@
-# Golf Classic
+# Divot Days
 
 A cartoon mobile golf game that runs in the browser and installs to your phone's home screen.
 
