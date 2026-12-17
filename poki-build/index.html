@@ -837,7 +837,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=71;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=72;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1136,7 +1136,9 @@ const NAMES=["J. Hartley","M. Okafor","S. Lindqvist","R. Doyle","T. Nakamura","A
 function blankProfile(){return{level:1,xp:0,points:0,money:0,skills:{},gear:{},best:{}};}
 let PF=blankProfile();try{const v=JSON.parse(localStorage.getItem(PKEY)||"null");if(v)PF=Object.assign(blankProfile(),v);}catch(e){}
 function savePF(){try{localStorage.setItem(PKEY,JSON.stringify(PF));}catch(e){}}
-const SKb=k=>PF.skills[k]||0,SK=k=>(PF.skills[k]||0)+cosBonus(k),GRt=k=>PF.gear[k]||0,GR=k=>{const t=GRt(k);return t<=3?t:3+(t-3)*0.6;};
+// club versions (Build 72): one fair bag for everyone, no skills, gear or cosmetic bonuses, driver trimmed to a mid-handicap length
+let FAIRBAG=false;
+const SKb=k=>PF.skills[k]||0,SK=k=>FAIRBAG?0:(PF.skills[k]||0)+cosBonus(k),GRt=k=>FAIRBAG?0:PF.gear[k]||0,GR=k=>{const t=GRt(k);return t<=3?t:3+(t-3)*0.6;};
 const xpNeed=L=>150+100*L;
 function addXP(n){n=Math.round(n);PF.xp+=n;let ups=0;while(PF.xp>=xpNeed(PF.level)){PF.xp-=xpNeed(PF.level);PF.level++;PF.points++;ups++;}savePF();
   if(PF.level>=5)ach("lvl5");if(PF.level>=10)ach("lvl10");return ups;}
@@ -1156,7 +1158,7 @@ function showAch(){if(achBusy||!achQ.length)return;achBusy=true;const a=achQ.shi
   setTimeout(()=>{el.classList.remove("on");setTimeout(()=>{achBusy=false;showAch();},400);},3000);}
 const money=n=>"£"+Math.round(n).toLocaleString("en-GB");
 function maxCarry(l){
-  let m=({tee:212+6*GR("driver"),fairway:190,rough:165+2.5*SK("recovery"),deep:120+4.5*SK("recovery"),sand:78+5.5*SK("bunker"),pot:45+3.5*SK("bunker"),ice:172})[l]||160;
+  let m=({tee:(FAIRBAG?201:212)+6*GR("driver"),fairway:190,rough:165+2.5*SK("recovery"),deep:120+4.5*SK("recovery"),sand:78+5.5*SK("bunker"),pot:45+3.5*SK("bunker"),ice:172})[l]||160;
   if(l!=="tee")m*=1+0.02*GR("irons");return m*(1+0.015*SK("power"));
 }
 function errMul(l,power,cl){
