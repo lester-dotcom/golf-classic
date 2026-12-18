@@ -839,7 +839,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=73;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=74;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1132,12 +1132,13 @@ const TIERS=[
  {id:"club",name:"Club Monthly Medal",short:"Club Medal",tee:"red",field:11,lo:1,hi:9,purse:1000,req:null},
  {id:"county",name:"County Open",short:"County Open",tee:"yellow",field:15,lo:-2,hi:5,purse:2500,req:{tier:"club",lvl:4}},
  {id:"champ",name:"The Parkland Championship",short:"The Championship",tee:"white",field:19,lo:-4,hi:3,purse:7500,req:{tier:"county",lvl:9}},
- {id:"pro",name:"Pro Masters",short:"Pro Masters",tee:"black",field:19,lo:-6,hi:2,purse:15000,req:{tier:"champ",lvl:14}}];
+ {id:"pro",name:"Pro Masters",short:"Pro Masters",tee:"black",field:19,lo:-6,hi:2,lo18:-10,hi18:-1,purse:15000,req:{tier:"champ",lvl:14}}];
 const PAYOUT=[30,18,12,8,6,4.5,3.5,3,2.5,2,1.8,1.6,1.4,1.2,1.1,1,.9,.8,.7,.6];
 const NAMES=["J. Hartley","M. Okafor","S. Lindqvist","R. Doyle","T. Nakamura","A. Fenwick","C. Moreau","D. Brennan","L. Castillo","K. Whitlock","P. Asante","G. Rossi","H. Calder","E. Varga","N. Quinlan","B. Haddad","O. Pryce","F. Sato","W. Ainsley","I. Delgado"];
 function blankProfile(){return{level:1,xp:0,points:0,money:0,skills:{},gear:{},best:{}};}
 let PF=blankProfile();try{const v=JSON.parse(localStorage.getItem(PKEY)||"null");if(v)PF=Object.assign(blankProfile(),v);}catch(e){}
 function savePF(){try{localStorage.setItem(PKEY,JSON.stringify(PF));}catch(e){}}
+// Pro Tour 18-hole field (Build 74): lo18/hi18 are 18-hole totals, so winners shoot around -12 in a round and about -42 over a Major.
 // club versions (Build 72): one fair bag for everyone, no skills, gear or cosmetic bonuses, driver trimmed to a mid-handicap length
 let FAIRBAG=false;
 const SKb=k=>PF.skills[k]||0,SK=k=>FAIRBAG?0:(PF.skills[k]||0)+cosBonus(k),GRt=k=>FAIRBAG?0:PF.gear[k]||0,GR=k=>{const t=GRt(k);return t<=3?t:3+(t-3)*0.6;};
@@ -2924,9 +2925,9 @@ function beginRound(mode,from,tier){
   MODE=mode;scores=[];firstHole=from||0;REPS=mode==="prac"?(PR.rep<0?Infinity:PR.rep):0;if(mode!=="challenge"&&mode!=="weekly")RW=[];RS={fw:[0,0],gir:[0,0],putts:0,drives:[],prox:[]};RXP=0;RUPS=0;TIER=tier||null;FIELD=[];
   if(mode==="tour"){
     let r=Math.random(),ci=0;const wp=TH.wx;while(ci<3&&r>wp[ci]){r-=wp[ci];ci++;}WX={cond:["sunny","overcast","rain","snow"][ci],wind:"random"};TEE=tier.tee;
-    const wxAdd=WX.cond==="rain"?1:WX.cond==="snow"?2:0,FD=HOLES.length>9?30:9,FN=HOLES.length>9?0.6:0.85,names=NAMES.slice().sort(()=>Math.random()-.5);
-    if(CAREV!=null&&PF.car){for(const f of PF.car.field){const m=(tier.lo+clamp(f.base+(Math.random()-.5)*0.5,0,1)*(tier.hi-tier.lo)+wxAdd)/FD;FIELD.push({name:f.name,holes:HOLES.map(()=>clamp(Math.round(m+gauss()*FN),-2,3))});}}
-    else for(let i=0;i<tier.field;i++){const m=(tier.lo+Math.random()*(tier.hi-tier.lo)+wxAdd)/FD;
+    const L18=HOLES.length>9&&tier.lo18!=null,TL=L18?tier.lo18:tier.lo,TH2=L18?tier.hi18:tier.hi,wxAdd=WX.cond==="rain"?1:WX.cond==="snow"?2:0,FD=HOLES.length>9?(L18?18:30):9,FN=HOLES.length>9?0.6:0.85,names=NAMES.slice().sort(()=>Math.random()-.5);
+    if(CAREV!=null&&PF.car){for(const f of PF.car.field){const m=(TL+clamp(f.base+(Math.random()-.5)*0.5,0,1)*(TH2-TL)+wxAdd)/FD;FIELD.push({name:f.name,holes:HOLES.map(()=>clamp(Math.round(m+gauss()*FN),-2,3))});}}
+    else for(let i=0;i<tier.field;i++){const m=(TL+Math.random()*(TH2-TL)+wxAdd)/FD;
       FIELD.push({name:names[i],holes:HOLES.map(()=>clamp(Math.round(m+gauss()*FN),-2,3)),m});}
     if(MJ&&CAREV==null){if(MJ.rd===1&&!MJ.sk){MJ.sk={};FIELD.forEach(f=>MJ.sk[f.name]=f.m-wxAdd/FD);MJ.alive=FIELD.map(f=>f.name);MJ.tot={You:0};FIELD.forEach(f=>MJ.tot[f.name]=0);saveMJ();}
       else FIELD=MJ.alive.map(n=>{const m=MJ.sk[n]+wxAdd/FD;return{name:n,holes:HOLES.map(()=>clamp(Math.round(m+gauss()*FN),-2,3)),m};});}
