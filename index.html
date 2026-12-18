@@ -802,10 +802,11 @@ COURSES.forEach((c,ci)=>{if(c.custom||c.seasonal)return;
   by(4).slice(0,2).forEach(([i,d],k)=>{const sd=(ci+k)%2?1:-1;dogify(d,k?[[0.6,sd*0.8]]:[[0.55,sd*0.6]]);});
   const p5=by(5)[0];if(p5){const sd=ci%2?-1:1;dogify(p5[1],[[0.38,sd*0.5],[0.68,-sd*0.5]]);}});
 let HOLES=null;
+const tName=(c,i)=>c.tiers[i]||[`The ${c.name} Masters`,"Masters"];
 function setCourse(id,early){
   COURSE=COURSES.find(c=>c.id===id)||COURSES[0];TH=THEMES[COURSE.theme];
   if(!COURSE.holes)COURSE.holes=COURSE.defs.map(d=>buildHole(d,COURSE.theme));HOLES=COURSE.holes;
-  if(!early)TIERS.forEach((t,i)=>{const nm=COURSE.tiers[i]||[`The ${COURSE.name} Masters`,"Masters"];t.name=nm[0];t.short=nm[1];});
+  if(!early)TIERS.forEach((t,i)=>{const nm=tName(COURSE,i);t.name=nm[0];t.short=nm[1];});
   if(!early)try{localStorage.setItem("parkland-classic-course",COURSE.id);}catch(e){}
 }
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c,true);}
@@ -838,7 +839,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=72;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=73;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -2871,7 +2872,7 @@ function saveRound(kind,nx){if(!canSave())return;
   if(nx)Object.assign(o,nx);try{localStorage.setItem(SAVEK,JSON.stringify(o));}catch(e){}}
 function saveSummary(v){const c=COURSES.find(x=>x.id===v.course),sc=v.pp?v.pp.players[0].scores:v.scores;let tp=0,n=0;
   (sc||[]).forEach((x,i)=>{if(x!=null){tp+=x-c.defs[i].par;n++;}});
-  const m=v.mode==="tour"?c.tiers[v.tier][0]:v.mode==="pass"?`Pass & play · ${v.pp.players.length} players`:v.mode==="challenge"?"Challenge":"Practice";
+  const m=v.mode==="tour"?tName(c,v.tier)[0]:v.mode==="pass"?`Pass & play · ${v.pp.players.length} players`:v.mode==="challenge"?"Challenge":"Practice";
   return `${c.icon} ${m} · hole ${Math.min(9,v.hi+1)}${n&&!v.pp?` · ${tp===0?"E":(tp>0?"+":"")+tp} thru ${n}`:""}`;}
 function resumeRound(v){
   if(v.mode==="weekly")WKS=weeklySpec(v.wkid);CAREV=v.carev??null;RBALL=v.rball||"std";setCourse(v.course);MJ=v.mj?loadMJ():null;RLEN=v.rl===true?"18":(v.rl||"front");HOLES=holesFor(RLEN);GHREC=v.gh||null;GA=null;GND=v.gnd||"normal";RSEED=v.rseed??null;MODE=v.mode;TIER=v.tier>=0?TIERS[v.tier]:null;TEE=v.tee;WX=v.wx;RW=v.rw||[];firstHole=v.firstHole||0;FIELD=v.field||[];RS=v.rs;RXP=v.rxp||0;RUPS=v.rups||0;
@@ -3732,11 +3733,11 @@ function tourMenu(){
     if(!open)return head+`<div class="row" style="opacity:.6"><div class="rt"><b>Locked</b><div class="rd">${T.need.wins>=need.courses.length?`Win all ${T.need.wins}`:`Win ${T.need.wins}`} ${need.name} events to unlock (${tourWins(need.id)} of ${T.need.wins} won)${T.soon?". "+T.soon:""}</div><div class="rd">${T.courses.map(c=>COURSES.find(x=>x.id===c).icon).join(" ")}</div></div></div>`;
     const nT=TOURS[TOURS.indexOf(T)+1],prog=nT&&!tourUnlocked(nT)?`<div class="rd" style="margin:-2px 0 6px;text-align:left">${tourWins(T.id)} of ${nT.need.wins} wins to unlock the ${nT.name}</div>`:"";
     return head+prog+T.courses.map(cid=>{const c=COURSES.find(x=>x.id===cid),b=tbest(cid,T.id);
-      return `<button class="mbtn tev" data-t="${T.id}" data-c="${cid}" style="text-align:left;flex-direction:row;align-items:center;gap:10px;padding:9px 11px;margin-top:6px"><span style="font-size:24px">${c.icon}</span><span style="flex:1;display:flex;flex-direction:column;color:#fff;font-size:15px"><b>${c.tiers[T.tier][0]}</b><span>${c.name} · ${TEES[tier.tee].name} tees · purse ${money(tier.purse)}</span></span><span style="font-size:12px;font-weight:800;color:${b===1?"var(--gold)":"#aab1c4"}">${b?ord(b):"New"}</span></button>`;}).join("")+(T.soon?`<div class="rd" style="text-align:left;margin-top:6px">${T.soon}</div>`:"");}).join("");
+      return `<button class="mbtn tev" data-t="${T.id}" data-c="${cid}" style="text-align:left;flex-direction:row;align-items:center;gap:10px;padding:9px 11px;margin-top:6px"><span style="font-size:24px">${c.icon}</span><span style="flex:1;display:flex;flex-direction:column;color:#fff;font-size:15px"><b>${tName(c,T.tier)[0]}</b><span>${c.name} · ${TEES[tier.tee].name} tees · purse ${money(tier.purse)}</span></span><span style="font-size:12px;font-weight:800;color:${b===1?"var(--gold)":"#aab1c4"}">${b?ord(b):"New"}</span></button>`;}).join("")+(T.soon?`<div class="rd" style="text-align:left;margin-top:6px">${T.soon}</div>`:"");}).join("");
   openCard("Tours","Win events to move up a tour and open new courses",html+`<button class="mbtn" id="tBack" style="margin-top:12px"><b>Back</b></button>`,null,null);
   document.querySelectorAll(".tev").forEach(b=>b.onclick=()=>{const T=TOURS.find(x=>x.id===b.dataset.t);if(!tourUnlocked(T))return;setCourse(b.dataset.c);
     if(T.id!=="pro"){closeCard();beginRound("tour",0,TIERS[T.tier]);return;}
-    const tier=TIERS[T.tier];openCard(COURSE.tiers[T.tier][0],`${COURSE.icon} ${COURSE.name} · Pro Tour`,
+    const tier=TIERS[T.tier];openCard(tName(COURSE,T.tier)[0],`${COURSE.icon} ${COURSE.name} · Pro Tour`,
       `<button class="mbtn gold" id="mjGo" style="padding:14px 11px"><b style="font-size:19px">🏆 Play it as a Major</b><span>4 rounds of 18 holes. Cut after round 2 (top 10 and ties). Purse ${money(tier.purse*3)}. Your progress saves between rounds.</span></button>
        <button class="mbtn" id="mjOne"><b>⛳ Single round</b><span>One 18-hole round · purse ${money(tier.purse)}</span></button>`,"Back",tourMenu);
     $("mjGo").onclick=()=>{MJ={rd:1,course:COURSE.id,go:true};saveMJ();closeCard();beginRound("tour",0,tier);};
