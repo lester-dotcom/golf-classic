@@ -38,6 +38,28 @@ canvas{position:fixed;left:0;top:0;display:block}
 #bar{display:flex;background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 #bar>div{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 4px}
 #bar>div+div{border-left:1px solid var(--line)}
+/* main menu on wide, short screens (portal frames, laptops, phones on their side): two columns, no scrolling */
+@media (orientation:landscape) and (max-height:760px) and (min-width:600px){
+ #card .box.mmenu{max-width:min(880px,96vw);display:grid;grid-template-columns:minmax(220px,270px) 1fr;grid-template-rows:repeat(12,auto) 1fr;column-gap:18px;align-items:start;padding:16px 18px 14px}
+ .box.mmenu #cB{display:contents}
+ .box.mmenu #cT,.box.mmenu #cS,.box.mmenu #cB>*:not(.mR){grid-column:1}
+ .box.mmenu .mR{grid-column:2;grid-row:1/-1}
+ .box.mmenu .mR>.mbtn:first-child,.box.mmenu .mR>div:first-child{margin-top:0}
+ .box.mmenu #cT{font-size:28px;line-height:1.05}.box.mmenu #cS{margin:2px 0 10px}
+ .box.mmenu .hstrip{flex-wrap:wrap}
+ .box.mmenu .mgrid{grid-template-columns:repeat(3,1fr)}
+ .box.mmenu .mbar{gap:5px}
+}
+@media (orientation:landscape) and (max-height:480px) and (min-width:600px){
+ #card{padding:8px}.box{max-height:calc(100vh - 16px)}
+ #card .box.mmenu{padding:10px 14px 10px}
+ .box.mmenu #cT{font-size:22px}.box.mmenu #cS{margin:0 0 6px}
+ .box.mmenu #mTour{padding:8px 11px!important;margin-top:6px}.box.mmenu #mTour b{font-size:17px!important}
+ .box.mmenu .mgrid{gap:6px;margin-top:6px}
+ .box.mmenu .mtile{padding:6px 4px;gap:0}.box.mmenu .mtile .ic{font-size:19px}.box.mmenu .mtile b{font-size:13.5px}.box.mmenu .mtile span{font-size:10.5px}
+ .box.mmenu .mbar{margin-top:8px}.box.mmenu .mbar button{padding:4px 2px}.box.mmenu .mbar .ic{font-size:17px}
+ .box.mmenu #mSnd{margin-top:6px!important}
+}
 /* short landscape screens (Poki's 16:9 desktop frame, phones on their side): one compact strip so the course gets the height */
 @media (orientation:landscape) and (max-height:560px){
  #top{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
@@ -839,7 +861,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=74;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=75;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1696,7 +1718,7 @@ function scoreTable(){
   HOLES.forEach((h,i)=>{if(i<firstHole)return;const s=scores[i];r+=`<tr><td>${i+1} · ${h.name}</td><td>${h.par}</td><td>${s!=null?`<span class="sc ${cls(s-h.par)}">${s}</span>`:"-"}</td></tr>`;if(s!=null){tp+=h.par;ts+=s;}});
   const d=ts-tp;return{html:r+`<tr><td><b>Total</b></td><td><b>${tp}</b></td><td><b>${ts} (${d===0?"E":(d>0?"+":"")+d})</b></td></tr></table>`,d,ts};
 }
-function openCard(title,sub,body,btn,fn){if(POKI&&/^(Next hole|Back to menu)$/.test(btn)){const f0=fn;fn=()=>PK.brk().then(f0);}{const bx=document.querySelector(".box");if(bx)delete bx.dataset.cd;}$("cBtn").style.display=btn?"":"none";$("cT").textContent=title;$("cS").innerHTML=sub;$("cB").innerHTML=body;$("cBtn").textContent=btn;$("cBtn").onclick=()=>{ac();$("card").classList.remove("on");cardOpen=false;fn();};$("card").classList.add("on");cardOpen=true;}
+function openCard(title,sub,body,btn,fn){if(POKI&&/^(Next hole|Back to menu)$/.test(btn)){const f0=fn;fn=()=>PK.brk().then(f0);}{const bx=document.querySelector(".box");if(bx){delete bx.dataset.cd;bx.classList.remove("mmenu");}}$("cBtn").style.display=btn?"":"none";$("cT").textContent=title;$("cS").innerHTML=sub;$("cB").innerHTML=body;$("cBtn").textContent=btn;$("cBtn").onclick=()=>{ac();$("card").classList.remove("on");cardOpen=false;fn();};$("card").classList.add("on");cardOpen=true;}
 function holeXP(){
   const d=strokes-HOLE.par;let x=10+(HOLE.par>=4&&HS.fw?3:0)+(HS.gir?5:0)+(strokes===1?250:d<=-2?60:d===-1?20:d===0?5:0)+(HS.bonus||0);
   return Math.round(x*TEES[TEE].mult*(MODE==="tour"?1:0.5));
@@ -2984,7 +3006,7 @@ function mainMenu(){
   const tsub=nT?`${cur.name} · ${tourWins(cur.id)} of ${nT.need.wins} wins to the ${nT.name}`:`${cur.name} · all courses open`;
   openCard("Divot Days",`<span style="letter-spacing:6px;font-weight:900;color:#9fb0d0;font-size:12px">GOLF</span>`,
    `<div class="hstrip"><button class="who" id="mName">👤 ${esc(PF.name||"Set name")}</button><span class="lv">Lv <b style="color:#fff">${PF.level}</b><i class="xpm"><i style="width:${Math.round(PF.xp/xpNeed(PF.level)*100)}%"></i></i></span><span class="cash">${money(PF.money)}</span></div>
-   ${SV?`<div style="display:flex;gap:8px;margin-top:10px"><button class="mbtn" id="mCont" style="margin:0;flex:1;border-color:var(--gold);background:#3a3a2a;padding:10px 11px"><b>▶ Continue round</b><span>${saveSummary(SV)}</span></button><button class="mbtn" id="mDrop" style="margin:0;width:54px;font-size:18px;align-items:center;justify-content:center" title="Discard">✕</button></div>`:""}
+   <div class="mR">${SV?`<div style="display:flex;gap:8px;margin-top:10px"><button class="mbtn" id="mCont" style="margin:0;flex:1;border-color:var(--gold);background:#3a3a2a;padding:10px 11px"><b>▶ Continue round</b><span>${saveSummary(SV)}</span></button><button class="mbtn" id="mDrop" style="margin:0;width:54px;font-size:18px;align-items:center;justify-content:center" title="Discard">✕</button></div>`:""}
    ${mjBtn}<button class="mbtn gold" id="mTour" style="padding:14px 11px"><b style="font-size:20px">🏆 Tours</b><span>${tsub}</span></button>
    <div class="mgrid">
     <button class="mtile" id="mPrac"><span class="ic">⛳</span><b>Practice</b><span>Any course, your conditions</span></button>
@@ -2993,7 +3015,7 @@ function mainMenu(){
     <button class="mtile" id="mWeek"><span class="ic">🗓️</span><b>Weekly</b><span>${(()=>{const w=wkState(),sp=weeklySpec(w.id),c=COURSES.find(x=>x.id===sp.course);return `${c.icon} ${WK_TRIES-w.tries} entr${WK_TRIES-w.tries===1?"y":"ies"} left${w.best!=null?" · best "+w.best:""}`;})()}</span></button>
     <button class="mtile" id="mCar"><span class="ic">🏅</span><b>Career</b><span>${PF.car&&!PF.car.done?(()=>{const tb=careerTable(),me=tb.find(r=>r.me);return `Season ${PF.car.season} · ${ordn(me.rank)} · ${me.pts} pts`;})():"Season calendar, rival, trophies"}</span></button>
     <button class="mtile" id="mPass"><span class="ic">👨‍👩‍👧</span><b>Pass &amp; play</b><span>2 to 4 on one phone</span></button>
-   </div>
+   </div></div>
    <div id="mChRes"></div>
    <button class="mbtn" id="mInvite" style="margin-top:10px"><b>📨 Invite a friend</b><span>Share the game with a short link or a QR code</span></button>
    <button id="mPaste" style="display:block;margin:10px auto 0;background:none;border:0;color:#9fb0d0;font-size:12.5px;font-weight:700;text-decoration:underline">📋 Paste a friend's link</button><button id="mSnd" style="display:block;margin:8px auto 0;background:none;border:0;color:#9fb0d0;font-size:12px;font-weight:700">${SNDL[SND]}</button><div style="text-align:center;font-size:10.5px;color:#5d6785;margin-top:6px">Build ${BUILD}</div>
@@ -3004,6 +3026,7 @@ function mainMenu(){
     <button id="mStats"><span class="ic">📊</span>Stats</button>
     <button id="mHow"><span class="ic">❓</span>How to</button>
    </div>`,null,null);
+  $("card").querySelector(".box").classList.add("mmenu");
   $("mStats").onclick=()=>{ac();statsCard();};
   if(SV){$("mCont").onclick=()=>{ac();closeCard();resumeRound(SV);};
     $("mDrop").onclick=()=>{const b=$("mDrop");if(b.dataset.c){clearSave();mainMenu();}else{b.dataset.c=1;b.textContent="Sure?";b.style.fontSize="12px";}};}
@@ -3858,12 +3881,13 @@ let TUT=null;
 const TUT_HOLE=0; // Parkland · The Oaks, par 4, no water
 const TUT_GLOW={birds:"birds",back:"birds",spin:"spinBtn",spinPick:"spinBtn",spinAgain:"spinBtn",tap:"tapBtn"};
 const TUT_HAND=["press","hit","approach","again","putt","puttAgain"];
+const MOUSE=!!(window.matchMedia&&matchMedia("(pointer:fine)").matches);
 function tutText(k){
   const d=Math.round(Math.hypot(HOLE.pin.x-ball.x,HOLE.pin.y-ball.y)),ft=Math.round(d*3);
   return({
     welcome:["Welcome to the tutorial","We'll play one hole together. Each step tells you what to do, then waits until you've done it.","Let's go",true],
     look:["Your ball is on the tee",`The flag is ${d}y away on this par 4. The bar at the top shows the <b>wind</b> and your <b>lie</b> (where the ball is sitting).`,"Next",true],
-    press:["Drag back to aim","Put your finger anywhere on the course and <b>drag it back</b>, away from the flag. Keep your finger down.",null,false],
+    press:["Drag back to aim",MOUSE?"Click anywhere on the course and <b>drag back</b>, away from the flag. Keep the button held down.":"Put your finger anywhere on the course and <b>drag it back</b>, away from the flag. Keep your finger down.",null,false],
     power:["Pull for power","The arrow shows where the ball will go. <b>Pull further</b> for more power and watch the carry at the top. Keep holding.",null,false],
     cancel:["Changing your mind","Slide your finger back into the <b>dotted circle</b> where you started, then let go. That cancels the shot.",null,false],
     hit:["Now hit it!","Drag back again, point the arrow at the flag and <b>let go</b> to hit. Avoid full power: it costs you accuracy.",null,false],
@@ -3896,7 +3920,7 @@ function tutSet(k){
   c.classList.add("on");c.classList.remove("pop");void c.offsetWidth;c.classList.add("pop");
   if(k!=="watch")sfx&&tone(880,.08,.05,"triangle");
 }
-function startTutorial(){RSEED=null;GND="normal";RBALL="std";
+function startTutorial(quick){RSEED=null;GND="normal";RBALL="std";
   closeCard();
   TUT={prev:COURSE.id,n:0,seen:{},k:null,block:true,lastPh:null,putted:false,birdsDone:false,spinDone:false};
   setCourse("parkland");
@@ -3904,10 +3928,10 @@ function startTutorial(){RSEED=null;GND="normal";RBALL="std";
   RS={fw:[0,0],gir:[0,0],putts:0,drives:[],prox:[]};TEE="yellow";WX={cond:"sunny",wind:"calm"};spinSel=0;shapeSel=0;parts=[];
   startHole(TUT_HOLE);
   WIND={mph:5,ang:Math.PI};RW[TUT_HOLE]={...WIND}; // a light breeze, so the wind readout has something to show
-  updateHUD();updSpinBtn();TUT.lastPh=phase;tutSet("welcome");
+  updateHUD();updSpinBtn();TUT.lastPh=phase;tutSet(quick?"press":"welcome");
 }
 function tutExit(){
-  const t=TUT;TUT=null;
+  const t=TUT;TUT=null;if(t&&!PF.tut){PF.tut="skip";savePF();}
   $("coach").classList.remove("on");document.querySelectorAll(".tglow").forEach(e=>e.classList.remove("tglow"));
   if(t&&t.prev&&t.prev!==COURSE.id){setCourse(t.prev);startHole(0);}
 }
@@ -3982,7 +4006,7 @@ function tutOffer(){
 
 mainMenu();
 try{const m=sessionStorage.getItem("golf-sync-msg");if(m){sessionStorage.removeItem("golf-sync-msg");setTimeout(()=>toast(m),600);}}catch(e){}
-if(!PF.tut&&PF.level===1&&!PF.xp&&!loadSave()&&!/^#(ch|wk|cd|cz|cs)=/.test(location.hash))tutOffer();
+if(!PF.tut&&PF.level===1&&!PF.xp&&!loadSave()&&!/^#(ch|wk|cd|cz|cs)=/.test(location.hash))startTutorial(true);
 let LINK_IN_BROWSER=null;
 {const gm=/^#g=([A-Za-z0-9]{1,12})$/.exec(location.hash);if(gm){history.replaceState(null,"",location.pathname+location.search);const g=gm[1].toUpperCase();
   if(!PF.grp){PF.grp=g;savePF();setTimeout(()=>toast(`🏆 You're in the ${g} group on the leaderboards`),900);}else if(PF.grp!==g)setTimeout(()=>toast(`Your friend's group is ${g}. Change groups from any leaderboard`),900);}}
