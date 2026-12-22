@@ -36,6 +36,11 @@ canvas{position:fixed;left:0;top:0;display:block}
 #bar{display:flex;background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 #bar>div{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 4px}
 #bar>div+div{border-left:1px solid var(--line)}
+#troCv{position:fixed;inset:0;width:100%;height:100%;z-index:40;display:none;touch-action:none;cursor:pointer;background:#000}
+.trgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin-bottom:4px}
+.tro{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;background:linear-gradient(#232a40,#1d2336);border:1px solid #3b4563;border-radius:12px;padding:8px 2px 6px;color:#dfe3ee;font-size:10.5px;font-weight:600;line-height:1.2}
+.tro img{width:44px;height:56px;image-rendering:pixelated}.tro.no{color:#6d7690}.tro.no img{opacity:.9}
+.tro i{position:absolute;top:4px;right:6px;font-style:normal;font-size:10.5px;color:var(--gold);font-weight:800}
 /* main menu on wide, short screens (portal frames, laptops, phones on their side): two columns, no scrolling */
 @media (orientation:landscape) and (max-height:760px) and (min-width:600px){
  #card .box.mmenu{max-width:min(880px,96vw);display:grid;grid-template-columns:minmax(220px,270px) 1fr;grid-template-rows:repeat(12,auto) 1fr;column-gap:18px;align-items:start;padding:16px 18px 14px}
@@ -46,7 +51,7 @@ canvas{position:fixed;left:0;top:0;display:block}
  .box.mmenu #cT{font-size:28px;line-height:1.05}.box.mmenu #cS{margin:2px 0 10px}
  .box.mmenu .hstrip{flex-wrap:wrap}
  .box.mmenu .mgrid{grid-template-columns:repeat(3,1fr)}
- .box.mmenu .mbar{gap:5px}
+ .box.mmenu .mbar{gap:4px}.box.mmenu .mbar button{font-size:9.5px}
 }
 @media (orientation:landscape) and (max-height:480px) and (min-width:600px){
  #card{padding:8px}.box{max-height:calc(100vh - 16px)}
@@ -138,7 +143,7 @@ button{font-family:inherit;cursor:pointer}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .mtile{display:flex;flex-direction:column;align-items:center;gap:2px;background:#2d3550;color:#fff;border:2px solid #3b4563;border-radius:14px;padding:11px 6px}
 .mtile .ic{font-size:26px;line-height:1.1}.mtile b{font-size:15px}.mtile span{font-size:11.5px;color:#aab1c4;line-height:1.25}
-.mbar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:14px}
+.mbar{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:14px}
 .mbar button{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;background:#232a40;border:1px solid #3b4563;border-radius:12px;padding:7px 2px;color:#cfd5e4;font-size:10.5px;font-weight:600}
 .mbar .ic{font-size:20px}.mbar .bd{position:absolute;top:-5px;right:-3px;background:#e8523f;color:#fff;border-radius:9px;font-size:10px;font-weight:800;padding:0 5px;line-height:16px}
 .badge{background:#e8523f;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:800;margin-left:4px}
@@ -859,7 +864,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=75;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=76;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1765,12 +1770,15 @@ function holeCard(){
       const newly=opened.length?opened.map(T=>`<div class="newbest">🔓 ${T.name} unlocked!</div><p style="font-size:13px;color:#c3c9da;margin:-6px 0 10px">${T.blurb}${T.courses.filter(c=>!TOURS.slice(0,TOURS.indexOf(T)).some(o=>o.courses.includes(c))).length?" · new courses: "+T.courses.filter(c=>!TOURS.slice(0,TOURS.indexOf(T)).some(o=>o.courses.includes(c))).map(c=>COURSES.find(x=>x.id===c).name).join(", "):""}</p>`).join("")
         :(nT&&!tourUnlocked(nT)&&me.pos===1?`<div class="newbest" style="font-size:16px">${tourWins(T0.id)} of ${nT.need.wins} ${T0.name} wins towards the ${nT.name}</div>`:"");
       if(opened.length)setTimeout(()=>{fanfare();burst(140,true);},1200);
-      if(me.pos===1){setTimeout(()=>{crowd.huge();burst(220,true);},400);ach(["win1","win2","win3","win3"][TIERS.indexOf(TIER)]);if(wasMajor)ach("major");}
+      let troIt=null,troFirst=false;if(me.pos===1){setTimeout(()=>burst(220,true),400);ach(["win1","win2","win3","win3"][TIERS.indexOf(TIER)]);if(wasMajor)ach("major");
+        troMigrate();troIt=troItem(COURSE.id+":"+(wasMajor?"major":T0.id));if(troIt)troFirst=troAward(troIt.key,wasMajor?`${tp(me.tp)} over four rounds`:`${t.ts} shots (${tp(t.d)})`);}
       const mjRounds=wasMajor?[...(MJ.rounds||[]),t.ts]:null;if(wasMajor){MJ=null;saveMJ();}
       const carH=CAREV!=null?careerAfter(rows):"";
       openCard(me.pos===1?(wasMajor?"🏆 MAJOR CHAMPION!":"🏆 CHAMPION!"):`Finished ${posTxt(me)}`,wasMajor?`${TIER.name} · ${mjRounds.join(" + ")} = ${mjRounds.reduce((a,b)=>a+b,0)} (${tp(me.tp)})`:`${TIER.name} · ${t.ts} shots (${tp(t.d)})`,
         dblHtml(prize,RXP)+clipBtnHtml()+cardBtnHtml()+`<button class="mbtn gold" id="mkCh2"><b>📨 Challenge a friend</b><span>Same course, tees, weather and wind</span></button><div style="height:8px"></div><div class="tiles">${tile("Prize",money(prize))}${tile("XP earned","+"+RXP)}${tile("Level",PF.level,RUPS?`+${RUPS} this round`:"")}</div>`+carH+newly+best+boardHtml(rows,10)+rs+t.html,carH?"Season table":"Back to menu",carH?()=>careerMenu():mainMenu);
       setTimeout(()=>{const b=$("mkCh2");if(b)b.onclick=()=>sendChallenge(null);},0);wireClip();wireCard();dblWire(prize,RXP);
+      if(troIt)trophyScene(troIt,{title:wasMajor?"MAJOR CHAMPION!":"CHAMPION!",sub:troRec(troIt.key).sc,first:troFirst});
+      else if(me.pos===1)setTimeout(()=>crowd.huge(),400);
       return;
     }
     if(MODE==="challenge"&&CH)return challengeEnd(t);
@@ -3020,6 +3028,7 @@ function mainMenu(){
    <div class="mbar">
     <button id="mPlayer"><span class="ic">🏌️</span>Player${PF.points?`<i class="bd">${PF.points}</i>`:""}</button>
     <button id="mShop"><span class="ic">🛒</span>Shop</button>
+    <button id="mTro"><span class="ic">🏆</span>Trophies</button>
     <button id="mAch"><span class="ic">🏅</span>Awards</button>
     <button id="mStats"><span class="ic">📊</span>Stats</button>
     <button id="mHow"><span class="ic">❓</span>How to</button>
@@ -3029,7 +3038,7 @@ function mainMenu(){
   if(SV){$("mCont").onclick=()=>{ac();closeCard();resumeRound(SV);};
     $("mDrop").onclick=()=>{const b=$("mDrop");if(b.dataset.c){clearSave();mainMenu();}else{b.dataset.c=1;b.textContent="Sure?";b.style.fontSize="12px";}};}
   $("mDaily").onclick=()=>{ac();dailyIntro();};
-  $("mAch").onclick=()=>{ac();achCard();};
+  $("mAch").onclick=()=>{ac();achCard();};$("mTro").onclick=()=>{ac();trophyRoom();};
   $("mPass").onclick=()=>{ac();coursePick("Pass & Play",passMenu);};
   $("mWeek").onclick=()=>{ac();weeklyIntro();};
   $("mCar").onclick=()=>{ac();careerMenu();};
@@ -3874,6 +3883,183 @@ $("menuBtn").addEventListener("click",()=>{if(cardOpen)return;drag=null;mainMenu
 cdInit();
 {let c="parkland";try{c=localStorage.getItem("parkland-classic-course")||c;}catch(e){}setCourse(c);}
 HOLE=HOLES[0];startHole(0);phase="intro";updateHUD();
+/* ---------------- trophies: one for every tour event and Major, a lift scene when you win, and a trophy room ---------------- */
+const TRO_ACC={parkland:"#3f9a4a",desert:"#e0a84a",links:"#5f86b0",alpine:"#9fc4e8",coast:"#2f86c9",jungle:"#25a05a",volcano:"#e8523f",ice:"#7fd6ff",moon:"#b9b4d8",night:"#7a64e0",xmas:"#d62a2a"};
+// sky top, sky bottom, ground
+const TRO_SKY={parkland:["#7fc4f5","#d8f1ff","#4f9a3a"],desert:["#f2a85a","#ffe2a8","#d9b26a"],links:["#8fb0d0","#dbe6ee","#5d8a4a"],alpine:["#6fb0ee","#e3f1ff","#e4edf5"],coast:["#5cbcef","#d6f1ff","#4f9a4a"],
+  jungle:["#6fc79c","#d9f5e0","#2f7a3a"],volcano:["#3a1420","#c8502a","#3a2a2a"],ice:["#9fdcff","#eef9ff","#e2f1fa"],moon:["#05041a","#272448","#8a8aa0"],night:["#080c28","#2a2f6a","#2f6a3a"],xmas:["#16264a","#5a6a9a","#eef3f7"]};
+const TRO_MET={gold:["#5a3a08","#9a6a12","#d9a520","#f5cf4a","#fff3b0"],silver:["#3a404c","#6d7582","#a9b2bf","#dde3ea","#ffffff"],wood:["#2e1c12","#4a2e1c","#6e4a2c","#8e6440","#b08458"],ball:["#7d8796","#b8c0cc","#e4e8ee","#f6f8fa","#ffffff"]};
+// a little motif for each course (5x5): engraved on medals, on top of cups, on the plaque of the Masters
+const TRO_MOT={
+  parkland:[".gGg.","gGgGg","GgGgG",".GgG.","..B.."],desert:[".....","..y..",".yyY.","yyyYY","YYYYY"],links:["S.S.S","SsSsS","SsssS","SsKsS","SsKsS"],
+  alpine:["..W..",".WWs.","WWsSs","sSSSS","SSSSS"],coast:["..L..",".KRK.","..W..","..R..",".WWW."],jungle:["gG.Gg","GgGgG","..B..","..B..",".BBB."],
+  volcano:["R.O.R","..O..",".KOK.","KKOKK","KKKKK"],ice:["C.C.C",".CWC.","CWWWC",".CWC.","C.C.C"],moon:[".LLL.","LL...","L....","LL...",".LLL."],
+  night:["..L..",".LLL.","LLLLL",".LLL.","L...L"],xmas:["..L..",".gGg.","gGRGg","GgGgG","..B.."]};
+const TRO_MC={g:"#6fcf5a",G:"#2f7a3a",B:"#7a5034",Y:"#d9a24a",y:"#f7dd98",S:"#8a93a0",s:"#c3cad3",W:"#ffffff",R:"#d63a2a",O:"#ff9a2a",C:"#7fd6ff",K:"#2a2f3a",L:"#ffe066"};
+const TRO_TOUR=["Monthly Medal","Open","Championship","Masters"];
+function troMix(h,f){const c=hexRGB(h);return "#"+c.map(v=>Math.max(0,Math.min(255,Math.round(f>1?v+(255-v)*(f-1):v*f)))).map(v=>v.toString(16).padStart(2,"0")).join("");}
+// every trophy in the game, grouped by tour, with the Majors last
+function troList(){
+  const it=(T,cid,tier)=>{const c=COURSES.find(x=>x.id===cid);if(!c)return null;const nm=tier==="major"?[`The ${c.name} Major`,"Major"]:tName(c,tier);return {key:cid+":"+(tier==="major"?"major":T.id),cid,tier,T,c,name:nm[0],short:nm[1]};};
+  const g=TOURS.map(T=>({id:T.id,name:T.name,T,items:T.courses.map(cid=>it(T,cid,T.tier)).filter(Boolean)}));
+  const P=TOURS.find(t=>t.id==="pro");g.push({id:"major",name:"Majors",T:P,items:P.courses.map(cid=>it(P,cid,"major")).filter(Boolean)});return g;}
+function troItem(key){for(const g of troList())for(const i of g.items)if(i.key===key)return i;return null;}
+function troRec(key){return PF.tro&&PF.tro[key]||null;}
+// wins from before the trophy room existed still count (one each)
+function troMigrate(){if(PF.troMig)return;PF.tro=PF.tro||{};const tb=PF.tb||{};for(const k in tb)if(tb[k]===1&&!PF.tro[k])PF.tro[k]={n:1};PF.troMig=1;savePF();}
+function troAward(key,sc){PF.tro=PF.tro||{};const d=new Date().toLocaleDateString("en-GB"),r=PF.tro[key]||{n:0};const first=!r.n;r.n++;if(!r.first)r.first=d;r.last=d;if(sc)r.sc=sc;PF.tro[key]=r;savePF();return first;}
+
+// ---- pixel trophy: 20x26 drawn into a 22x28 canvas with a dark outline. Shape comes from the tour, colours and motif from the course
+const TRO_CV={};
+function troCanvas(it,sil){
+  const ck=it.key+(sil?"#s":"");if(TRO_CV[ck])return TRO_CV[ck];
+  const W=22,H=28,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
+  const P=(x,y,col)=>{if(x<0||x>19||y<0||y>25)return;g.fillStyle=col;g.fillRect(x+1,y+1,1,1);};
+  const span=(y,x0,x1,M)=>{for(let x=x0;x<=x1;x++){const t=(x-x0+0.5)/(x1-x0+1);P(x,y,t<0.16?M[3]:t<0.3?M[4]:t<0.6?M[2]:t<0.84?M[1]:M[0]);}};
+  const row=(y,hw,M)=>span(y,10-hw,9+hw,M);
+  const acc=TRO_ACC[it.cid]||"#d63a2a",A=[troMix(acc,0.45),troMix(acc,0.7),acc,troMix(acc,1.35),troMix(acc,1.6)];
+  const mot=(x0,y0)=>{const m=TRO_MOT[it.cid];if(!m)return;m.forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch!==".")P(x0+x,y0+y,TRO_MC[ch]);}));};
+  const ring=(cx,cy,rx,ry,col)=>{for(let a=0;a<64;a++){const t=a/64*Math.PI*2;P(Math.round(cx+Math.cos(t)*rx),Math.round(cy+Math.sin(t)*ry),col);}};
+  const G=TRO_MET.gold,S=TRO_MET.silver,Wd=TRO_MET.wood;
+  // the plinth, with the course colour as a band
+  const plinth=(top,M2)=>{row(top,6,Wd);row(top+1,7,A);row(top+2,7,Wd);row(top+3,8,Wd);row(top+4,8,Wd);if(M2)row(top-1,5,M2);};
+  if(it.tier===0){ // Monthly Medal: a silver medal on a stand with a ribbon in the course colour
+    plinth(21);for(let y=17;y<=20;y++)row(y,1,S);
+    for(let y=0;y<=5;y++){P(4+y,y,A[2]);P(5+y,y,A[3]);P(15-y,y,A[1]);P(14-y,y,A[2]);}
+    for(let y=4;y<=17;y++)for(let x=3;x<=16;x++){const dx=x-9.5,dy=y-10.5,d=Math.hypot(dx,dy*1.05);if(d<=6.6){const t=(dx+6.6)/13.2;P(x,y,d>5.6?(t<0.5?S[2]:S[0]):t<0.2?S[3]:t<0.35?S[4]:t<0.65?S[2]:t<0.85?S[1]:S[0]);}}
+    mot(8,9);
+  }else if(it.tier===1){ // Open: a silver claret jug
+    plinth(21);row(19,4,S);row(20,5,S);row(17,1,S);row(18,2,S);
+    [[2,2],[3,3],[4,3],[5,3],[6,4],[7,4],[8,5],[9,5],[10,6],[11,6],[12,6],[13,6],[14,5],[15,4],[16,3]].forEach(([y,hw])=>row(y,hw,S));
+    P(9,1,S[1]);P(10,1,S[2]);P(9,0,S[3]);P(10,0,S[2]); // lid knob
+    for(let i=0;i<3;i++){P(5-i,4+i,S[3]);P(5-i,5+i,S[1]);} // spout
+    ring(16.5,9.5,2.2,4.2,S[1]);ring(16.5,9.5,1.4,3.4,S[3]);
+    mot(8,9);
+  }else if(it.tier===2){ // Championship: a tall gold cup with two handles and the motif on the lid
+    plinth(21);row(18,4,G);row(19,5,G);row(20,5,G);row(15,1,G);row(16,2,G);row(17,1,G);
+    [[5,3],[6,7],[7,7],[8,7],[9,6],[10,6],[11,5],[12,5],[13,4],[14,3]].forEach(([y,hw])=>row(y,hw,G));
+    ring(2.5,9,2.2,3.2,G[1]);ring(2.5,9,1.4,2.4,G[3]);ring(17.5,9,2.2,3.2,G[1]);ring(17.5,9,1.4,2.4,G[3]);
+    mot(8,0);P(9,8,A[3]);P(10,8,A[2]);P(9,9,A[2]);P(10,9,A[1]); // jewel
+  }else if(it.tier===3){ // Masters: a gold golf ball on a gold tee, motif on the plaque
+    plinth(21);row(19,3,G);row(20,4,G);for(let y=14;y<=18;y++)row(y,1,G);row(12,3,G);row(13,2,G);
+    const B=TRO_MET.ball;for(let y=1;y<=11;y++)for(let x=4;x<=15;x++){const dx=x-9.5,dy=y-6,d=Math.hypot(dx,dy);if(d<=5.7){const t=(dx+5.7)/11.4;let col=t<0.25?B[4]:t<0.6?B[3]:t<0.82?B[2]:B[1];if(d>4.8)col=B[1];if((x+y*2)%4===0&&d<4.6)col=B[t<0.5?2:1];P(x,y,col);}}
+    mot(8,21);for(let x=7;x<=13;x++)if(x<8||x>12)P(x,22,A[2]);
+  }else{ // Major: the big one. Gold cup, crown, wide handles, jewels, and the motif on the front
+    plinth(21);row(18,4,G);row(19,5,G);row(20,6,G);row(15,1,G);row(16,2,G);row(17,1,G);
+    P(7,0,G[3]);P(10,0,G[4]);P(12,0,G[3]);row(1,3,G);P(9,1,A[3]);P(10,1,A[2]);row(2,4,G);row(3,6,G);
+    [[4,7],[5,7],[6,7],[7,7],[8,7],[9,6],[10,6],[11,5],[12,5],[13,4],[14,3]].forEach(([y,hw])=>row(y,hw,G));
+    ring(1.8,7.5,1.8,3.4,G[1]);ring(1.8,7.5,1,2.6,G[3]);ring(18.2,7.5,1.8,3.4,G[1]);ring(18.2,7.5,1,2.6,G[3]);
+    [4,7,12,15].forEach(x=>{P(x,4,A[3]);});mot(8,7);
+  }
+  // outline every shape, pixel-art style
+  const d=g.getImageData(0,0,W,H),o=new Uint8Array(W*H);for(let i=0;i<W*H;i++)o[i]=d.data[i*4+3]>0?1:0;
+  g.fillStyle=sil?"#1a1f30":"#1a1420";for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(o[y*W+x])continue;if((x>0&&o[y*W+x-1])||(x<W-1&&o[y*W+x+1])||(y>0&&o[(y-1)*W+x])||(y<H-1&&o[(y+1)*W+x]))g.fillRect(x,y,1,1);}
+  if(sil){g.globalCompositeOperation="source-atop";for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(o[y*W+x]){g.fillStyle="#2e3654";g.fillRect(x,y,1,1);}g.globalCompositeOperation="source-over";}
+  return TRO_CV[ck]=c;
+}
+const TRO_URL={};
+function troImg(it,sil){const k=it.key+(sil?"#s":"");return TRO_URL[k]||(TRO_URL[k]=troCanvas(it,sil).toDataURL());}
+
+// ---- the trophy room
+function trophyRoom(){
+  troMigrate();let won=0,all=0;
+  const body=troList().map(gp=>{const open=tourUnlocked(gp.T);
+    return `<div class="plab">${gp.id==="major"?"🏆 ":""}${gp.name}${open?"":" · 🔒 locked"}</div><div class="trgrid">`+gp.items.map(it=>{all++;const r=troRec(it.key);if(r)won++;
+      return `<button class="tro${r?"":" no"}" data-k="${it.key}"><img src="${troImg(it,!r)}" alt=""><span>${r||open?`${it.c.icon} ${esc(it.short)}`:"???"}</span>${r&&r.n>1?`<i>×${r.n}</i>`:""}</button>`;}).join("")+`</div>`;}).join("");
+  openCard("Trophy room",`${won} of ${all} trophies won`,`<p style="font-size:12.5px;color:#8f98ae;margin:-6px 0 2px">Win a tour event or a Major to fill the cabinet. Tap a trophy for its details.</p>`+body,"Back",mainMenu);
+  document.querySelectorAll(".tro").forEach(b=>b.onclick=()=>{ac();const it=troItem(b.dataset.k);if(!it)return;
+    if(troRec(it.key))return trophyCard(it);
+    toast(!tourUnlocked(it.T)?`Unlock the ${it.T.name} to play for this one`:it.tier==="major"?`Win the ${it.c.name} Major (4 rounds on the Pro Tour)`:`Win the ${it.name} on the ${it.T.name}`);});
+}
+function trophyCard(it){const r=troRec(it.key);
+  openCard(it.name,`${it.c.icon} ${it.c.name} · ${it.tier==="major"?"Pro Tour Major":it.T.name}`,
+    `<div style="display:flex;justify-content:center;margin:2px 0 12px"><img src="${troImg(it,false)}" alt="" style="width:132px;height:168px;image-rendering:pixelated"></div>
+     <div class="tiles">${tile("Times won",r.n)}${tile("First won",r.first||"Earlier")}${tile("Winning score",r.sc||"-")}</div>
+     <button class="mbtn gold" id="trLift"><b>🎉 Lift it again</b><span>Replay the presentation</span></button>`,"Back",trophyRoom);
+  $("trLift").onclick=()=>{ac();trophyScene(it,{title:it.tier==="major"?"MAJOR CHAMPION!":"CHAMPION!",sub:r.sc||""});};
+}
+
+// ---- the presentation: your golfer in their outfit lifts the trophy, the officials clap, the crowd goes wild
+function troOfficial(blazer,hair,tie,frame){
+  const c=document.createElement("canvas");c.width=14;c.height=24;const g=c.getContext("2d"),R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x+1,y+1,w,h);};
+  const skin="#e7b384",dk=troMix(blazer,0.7),pants="#3b404c";
+  R(2,7,8,7,blazer);R(9,7,1,7,dk);R(5,7,2,1,"#ffffff");R(5,8,2,3,tie);
+  R(3,14,6,2,pants);R(3,16,2,4,pants);R(7,16,2,4,pants);R(2,20,3,2,"#15171c");R(7,20,3,2,"#15171c");
+  R(4,2,4,4,skin);R(5,6,2,1,skin);R(3,0,6,2,hair);R(3,2,1,2,hair);R(8,2,1,2,hair);R(4,3,1,1,"#2a1a12");R(7,3,1,1,"#2a1a12");R(5,5,2,1,"#b5735a");
+  if(frame===0){R(1,8,1,5,dk);R(10,8,1,5,dk);R(1,13,1,1,skin);R(10,13,1,1,skin);}
+  else if(frame===1){R(1,8,1,2,dk);R(2,10,3,1,dk);R(10,8,1,2,dk);R(7,10,3,1,dk);R(5,9,2,2,skin);}
+  else{R(1,8,1,2,dk);R(2,10,2,1,dk);R(10,8,1,2,dk);R(8,10,2,1,dk);R(4,9,1,2,skin);R(7,9,1,2,skin);}
+  const d=g.getImageData(0,0,14,24),o=[];for(let i=0;i<14*24;i++)o[i]=d.data[i*4+3]>0;g.fillStyle="#12111a";
+  for(let y=0;y<24;y++)for(let x=0;x<14;x++)if(!o[y*14+x]&&((x>0&&o[y*14+x-1])||(x<13&&o[y*14+x+1])||(y>0&&o[(y-1)*14+x])||(y<23&&o[(y+1)*14+x])))g.fillRect(x,y,1,1);
+  return c;
+}
+let TS=null;
+function trophyScene(it,info){
+  let cv=$("troCv");if(!cv){cv=document.createElement("canvas");cv.id="troCv";document.body.appendChild(cv);}
+  cv.style.display="block";
+  const LK={...PF.look},oCap=EQ("cap"),oShirt=EQ("shirt"),oPants=EQ("pants"),oShoes=EQ("shoes");
+  if(oCap){LK.cap=oCap.col;LK.capSt=oCap.st;LK.capTrim=oCap.trim;LK.capAlt=oCap.alt;}if(oShirt){LK.shirt=oShirt.col;LK.shirtSt=oShirt.st;LK.shirtAlt=oShirt.alt;}if(oPants){LK.pants=oPants.col;LK.pantsSt=oPants.st;LK.pantsAlt=oPants.alt;}
+  const acc=TRO_ACC[it.cid]||"#d63a2a",offs=[["#1d3a6e","#5a3a24"],["#2d5a3a","#c9b48a"],["#4a2430","#2a2420"]].map(([b,h],i)=>[0,1,2].map(f=>troOfficial(b,h,i===1?acc:"#c9a22a",f)));
+  const fans=[];for(let i=0;i<900;i++)fans.push({sh:["#e8523f","#3b6fd8","#f5cf4a","#ffffff","#1fa3a0","#7a5acf","#2f9a4a","#e07a2a","#d63a8a"][i*7%9],sk:["#f1c8a0","#e7b384","#c08454","#8a5a3a","#f6d7b8"][i*3%5],hr:["#2a1a10","#5a3a20","#c9a05a","#1a1a1a","#8a8a8a"][i*11%5],ph:(i*1.618)%1*6.28,up:(i*0.37)%1});
+  TS={it,info,cv,t0:performance.now(),F:gsprSet(LK,oShoes&&oShoes.col),offs,fans,conf:[],fw:[],flash:[],lifted:false,lb:document.createElement("canvas")};
+  cv.onpointerdown=e=>{e.preventDefault();if(performance.now()-TS.t0>1200)troEnd();};
+  requestAnimationFrame(troFrame);
+}
+function troEnd(){if(!TS)return;const cb=TS.info&&TS.info.after;TS.cv.style.display="none";TS=null;if(cb)cb();}
+function troFrame(){
+  if(!TS)return;const S=TS,t=(performance.now()-S.t0)/1000,cv=S.cv,dpr=Math.min(window.devicePixelRatio||1,2),VW=innerWidth,VH=innerHeight;
+  if(cv.width!==Math.round(VW*dpr)||cv.height!==Math.round(VH*dpr)){cv.width=Math.round(VW*dpr);cv.height=Math.round(VH*dpr);}
+  const k=Math.max(2,Math.floor(Math.min(VW/125,VH/165))),w=Math.ceil(VW/k),h=Math.ceil(VH/k),lb=S.lb;if(lb.width!==w||lb.height!==h){lb.width=w;lb.height=h;}
+  const g=lb.getContext("2d"),R=(x,y,ww,hh,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),ww,hh);};
+  const th=TRO_SKY[S.it.cid]||TRO_SKY.parkland,acc=TRO_ACC[S.it.cid]||"#d63a2a",cx=Math.round(w/2);
+  const gy=Math.round(Math.min(h*0.8,h*0.5+80)),FY=Math.min(h-4,gy+12),PT=FY-6;
+  // sky, stars at night, the ground with mowing stripes
+  const sk=g.createLinearGradient(0,0,0,gy);sk.addColorStop(0,th[0]);sk.addColorStop(1,th[1]);g.fillStyle=sk;g.fillRect(0,0,w,gy);
+  if(/moon|night|xmas|volcano/.test(S.it.cid))for(let i=0;i<60;i++){const x=(i*73)%w,y=(i*37)%Math.max(1,gy-70);if((t*2+i)%5>0.6)R(x,y,1,1,"#ffffffcc");}
+  R(0,gy,w,h-gy,th[2]);for(let y=gy;y<h;y+=6)R(0,y,w,3,troMix(th[2],1.08));
+  // grandstand full of fans
+  const nr=h<190?4:7,top=gy-nr*8-6;R(0,top-4,w,nr*8+2,"#262c40");for(let y=top;y<gy-8;y+=8)R(0,y+7,w,1,"#1b2031");
+  const cheer=S.lifted?1:0.35;let fi=0;
+  for(let r=0;r<nr;r++){const y=top+r*8;for(let x=(r%2)*3+1;x<w-2;x+=6){const f=S.fans[fi++%S.fans.length],b=Math.round(Math.max(0,Math.sin(t*(7+r)+f.ph))*cheer*2);
+    R(x,y+4-b,5,4,f.sh);R(x+1,y+1-b,3,3,f.sk);R(x+1,y+1-b,3,1,f.hr);
+    if(f.up<cheer*0.9){const a=Math.sin(t*9+f.ph)>0?1:0;R(x-1,y-2-b+a,1,4,f.sk);R(x+5,y-2-b+(1-a),1,4,f.sk);}}}
+  // camera flashes
+  if(S.lifted&&Math.random()<0.35)S.flash.push({x:Math.random()*w,y:top+Math.random()*50,t});
+  S.flash=S.flash.filter(f=>t-f.t<0.09);for(const f of S.flash){R(f.x-1,f.y,3,1,"#ffffff");R(f.x,f.y-1,1,3,"#ffffff");}
+  // advertising boards in the course colour
+  R(0,gy-10,w,8,acc);R(0,gy-3,w,1,troMix(acc,0.6));for(let x=4;x<w;x+=22){R(x,gy-7,12,2,"#ffffffd0");}
+  // the podium
+  R(cx-26,PT,52,FY-PT+3,"#2d6a3a");R(cx-26,PT,52,1,"#f5cf4a");R(cx-26,FY+2,52,1,"#1b3a22");
+  // the presentation party: two officials on the left, the presenter on the right
+  const clap=S.lifted?(Math.floor(t*7)%2?1:2):0,hand=t<0.95;
+  const off=(i,x,f)=>{g.imageSmoothingEnabled=false;g.drawImage(S.offs[i][f],Math.round(x-14),FY-46,28,48);};
+  if(w>=160)off(0,cx-62,clap);off(1,cx-42,clap);off(2,cx+40,hand?1:clap);
+  // your golfer: cap tipped while the trophy comes over, then arms up with it
+  const lift=t>=1.25,bob=lift?(Math.floor(t*3)%2):0,fr=lift?"jump4":"tip3",gtop=lift?PT-40+bob:PT-46;
+  g.imageSmoothingEnabled=false;g.drawImage(S.F[fr].c,cx-24,gtop,48,48);
+  // the trophy travels from the presenter's hands to above your head
+  const tc=troCanvas(S.it,false),hx=cx+40-11,hy=FY-46+20-28,ux=cx-11,uy=gtop+3-28;
+  let tx,ty;if(t<0.95){tx=hx;ty=hy;}else if(t<1.25){const e=(t-0.95)/0.3,ee=e*e*(3-2*e);tx=hx+(ux-hx)*ee;ty=hy+(uy-hy)*ee-Math.sin(e*Math.PI)*16;}else{tx=ux;ty=uy;}
+  if(lift&&Math.floor(t*6)%3===0){R(tx+4,ty+3,1,1,"#ffffff");R(tx+17,ty+9,1,1,"#ffffff");}
+  g.drawImage(tc,Math.round(tx),Math.round(ty));
+  // the moment of the lift: confetti, fireworks for a Major, the crowd erupts
+  if(lift&&!S.lifted){S.lifted=true;try{crowd.huge();}catch(e){}
+    for(let i=0;i<160;i++)S.conf.push({x:Math.random()*w,y:-Math.random()*h*0.6,vy:14+Math.random()*22,ph:Math.random()*6,c:["#f5cf4a","#e8523f","#3b6fd8","#ffffff","#2fbf6a",acc][i%6]});}
+  if(S.lifted&&S.it.tier==="major"&&(!S.fw.length||t-S.fw[S.fw.length-1].t>0.55))S.fw.push({x:w*(0.15+Math.random()*0.7),y:top*(0.25+Math.random()*0.5),t,c:["#f5cf4a","#ff7a5a","#7fd6ff","#b4ff7a"][S.fw.length%4]});
+  for(const f of S.fw){const e=t-f.t;if(e>1.1)continue;for(let a=0;a<16;a++){const an=a/16*6.28,r=e*26;R(f.x+Math.cos(an)*r,f.y+Math.sin(an)*r+e*e*8,1,1,e>0.8&&(a+Math.floor(t*20))%2?"#ffffff":f.c);}}
+  const dt=1/60;for(const p of S.conf){p.y+=p.vy*dt;p.x+=Math.sin(t*3+p.ph)*0.4;if(p.y>h){p.y=-4;p.x=Math.random()*w;}R(p.x,p.y,(Math.floor(t*8+p.ph)%2)+1,2,p.c);}
+  // scale up crisply, then the words in real type
+  const x2=cv.getContext("2d");x2.setTransform(dpr,0,0,dpr,0,0);x2.imageSmoothingEnabled=false;x2.drawImage(lb,0,0,w*k,h*k);
+  const fade=Math.min(1,Math.max(0,(t-1.25)/0.35));let ts=Math.min(VW*0.1,58,VH*0.12);x2.textAlign="center";x2.textBaseline="middle";
+  x2.globalAlpha=fade;x2.font=`900 ${ts}px system-ui,-apple-system,sans-serif`;{const mw=x2.measureText(S.info.title||"CHAMPION!").width;if(mw>VW*0.9){ts=ts*VW*0.9/mw;x2.font=`900 ${ts}px system-ui,-apple-system,sans-serif`;}}x2.lineWidth=Math.max(4,ts*0.14);x2.strokeStyle="#1a1420";x2.lineJoin="round";
+  const ty0=Math.max(ts*0.8,Math.min(VH*0.14,(top-4)*k*0.32));x2.strokeText(S.info.title||"CHAMPION!",VW/2,ty0);x2.fillStyle="#f5cf4a";x2.fillText(S.info.title||"CHAMPION!",VW/2,ty0);
+  const ns=Math.max(15,ts*0.4);x2.font=`800 ${ns}px system-ui,-apple-system,sans-serif`;x2.lineWidth=4;x2.strokeText(S.it.name,VW/2,ty0+ts*0.78);x2.fillStyle="#ffffff";x2.fillText(S.it.name,VW/2,ty0+ts*0.78);
+  if(S.info.sub){x2.font=`700 ${ns*0.78}px system-ui,-apple-system,sans-serif`;x2.lineWidth=3;x2.strokeText(S.info.sub,VW/2,ty0+ts*0.78+ns*1.15);x2.fillStyle="#dfe3ee";x2.fillText(S.info.sub,VW/2,ty0+ts*0.78+ns*1.15);}
+  if(S.info.first){x2.font=`800 ${ns*0.78}px system-ui,-apple-system,sans-serif`;const yy=ty0+ts*0.78+ns*(S.info.sub?2.2:1.15);x2.strokeText("✨ New trophy for your cabinet",VW/2,yy);x2.fillStyle="#9fe39a";x2.fillText("✨ New trophy for your cabinet",VW/2,yy);}
+  x2.globalAlpha=t>1.6?0.55+0.45*Math.sin(t*4):0;x2.font=`700 14px system-ui,-apple-system,sans-serif`;x2.lineWidth=3;x2.strokeText("Tap to continue",VW/2,VH-22);x2.fillStyle="#ffffff";x2.fillText("Tap to continue",VW/2,VH-22);x2.globalAlpha=1;
+  if(t>12)return troEnd();
+  requestAnimationFrame(troFrame);
+}
 /* ---------------- guided tutorial: one hole, each step waits for the player to do it ---------------- */
 let TUT=null;
 const TUT_HOLE=0; // Parkland · The Oaks, par 4, no water
@@ -4002,7 +4188,7 @@ function tutOffer(){
   $("tNo").onclick=()=>{ac();PF.tut="skip";savePF();closeCard();mainMenu();};
 }
 
-mainMenu();
+troMigrate();mainMenu();
 try{const m=sessionStorage.getItem("golf-sync-msg");if(m){sessionStorage.removeItem("golf-sync-msg");setTimeout(()=>toast(m),600);}}catch(e){}
 if(!PF.tut&&PF.level===1&&!PF.xp&&!loadSave()&&!/^#(ch|wk|cd|cz|cs)=/.test(location.hash))startTutorial(true);
 let LINK_IN_BROWSER=null;
