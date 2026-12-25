@@ -865,7 +865,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=76;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=77;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -905,6 +905,8 @@ if(POKI){
   addEventListener("keydown",e=>{if(PK.ad){e.preventDefault();e.stopImmediatePropagation();return;}if([" ","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();},true);
   addEventListener("wheel",e=>e.preventDefault(),{passive:false});
 }
+const WF=window.__WF&&window.WatrfallPlay||null;
+if(WF){const st=document.createElement("style");st.textContent="#shCard,#shClip{display:none!important}#camBtn{right:50px!important}#t1,#t2{padding:0 92px!important}@media (orientation:landscape) and (max-height:560px){#wfMute{top:50%!important;transform:translateY(-50%)}}#wfMute{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.08);border:1px solid #3b4563;border-radius:14px;color:#cfd5e4;font-size:14px;padding:3px 8px;z-index:2;line-height:1.2}";document.head.appendChild(st);}
 /* ---------------- audio ---------------- */
 let AC=null;
 function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC;}
@@ -914,6 +916,9 @@ let BUS=null;
 function bus(a,amb){if(!BUS||BUS.a!==a){const fx=a.createGain(),am=a.createGain();fx.connect(a.destination);am.connect(a.destination);BUS={a,fx,am};sndApply();}return amb?BUS.am:BUS.fx;}
 function sndApply(){if(!BUS)return;const ad=PK.ad;BUS.fx.gain.value=SND==="off"||ad?0:1;BUS.am.gain.value=SND==="all"&&!ad?1:0;}
 const SNDL={all:"🔊 Sound: on",fx:"🔉 Sound: shots only, no background",off:"🔇 Sound: off"};
+let WF_PREV="all";function wfMute(){if(SND==="off")SND=WF_PREV||"all";else{WF_PREV=SND;SND="off";}try{localStorage.setItem(SNDK,SND);}catch(e){}sndApply();const b=$("wfMute");if(b)b.textContent=SND==="off"?"🔇":"🔊";const m=$("mSnd");if(m)m.textContent=SNDL[SND];}
+if(WF){const b=document.createElement("button");b.id="wfMute";b.setAttribute("aria-label","Mute");b.textContent=SND==="off"?"🔇":"🔊";b.onclick=e=>{e.stopPropagation();ac();wfMute();};document.getElementById("hdr").appendChild(b);
+  addEventListener("keydown",e=>{if((e.key==="m"||e.key==="M")&&!e.repeat&&!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||""))wfMute();});}
 function sndCycle(){SND=SND==="all"?"fx":SND==="fx"?"off":"all";try{localStorage.setItem(SNDK,SND);}catch(e){}sndApply();return SNDL[SND];}
 function noise(dur,freq,q,gain){const a=ac();if(!a)return;const n=Math.floor(a.sampleRate*dur),buf=a.createBuffer(1,n,a.sampleRate),dd=buf.getChannelData(0);
   for(let i=0;i<n;i++)dd[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
@@ -3034,7 +3039,7 @@ function mainMenu(){
     <button id="mStats"><span class="ic">📊</span>Stats</button>
     <button id="mHow"><span class="ic">❓</span>How to</button>
    </div>`,null,null);
-  $("card").querySelector(".box").classList.add("mmenu");
+  $("card").querySelector(".box").classList.add("mmenu");if(WF){WF.pause();WF.level(PF.level);}
   $("mStats").onclick=()=>{ac();statsCard();};
   if(SV){$("mCont").onclick=()=>{ac();closeCard();resumeRound(SV);};
     $("mDrop").onclick=()=>{const b=$("mDrop");if(b.dataset.c){clearSave();mainMenu();}else{b.dataset.c=1;b.textContent="Sure?";b.style.fontSize="12px";}};}
@@ -3043,7 +3048,7 @@ function mainMenu(){
   $("mPass").onclick=()=>{ac();coursePick("Pass & Play",passMenu);};
   $("mWeek").onclick=()=>{ac();weeklyIntro();};
   $("mCar").onclick=()=>{ac();careerMenu();};
-  $("mSnd").onclick=()=>{$("mSnd").textContent=sndCycle();ac();};$("mInvite").onclick=()=>{ac();inviteCard();};$("mPaste").onclick=()=>{ac();pasteLink();};chBadge();
+  $("mSnd").onclick=()=>{$("mSnd").textContent=sndCycle();ac();const wb=$("wfMute");if(wb)wb.textContent=SND==="off"?"🔇":"🔊";};$("mInvite").onclick=()=>{ac();inviteCard();};$("mPaste").onclick=()=>{ac();pasteLink();};chBadge();
   $("mMini").onclick=()=>{ac();coursePick("Mini games",miniMenu);};
   $("mName").onclick=()=>{const old=PF.name;PF.name="";askName(()=>mainMenu());if(!PF.name&&old)$("nmIn").value=old;};
   $("mTour").onclick=()=>{ac();tourMenu();};
@@ -3781,7 +3786,7 @@ function playerMenu(){
    profHead()+`<div style="height:8px"></div>`+SKILLS.map(([k,n,d])=>`<div class="row"><div class="rt"><b>${n}</b> <span style="color:#8f98ae;font-size:12px">${SKb(k)}/10${cosBonus(k)?` <b style="color:#7dde6a">+${cosBonus(k)} kit</b>`:""}</span><div class="rd">${d}</div><div class="pips">${Array.from({length:10},(_,i)=>`<i class="${i<SKb(k)?"on":""}"></i>`).join("")}</div></div>
    <button class="plus" data-k="${k}" ${PF.points>0&&SKb(k)<10?"":"disabled"}>+1</button></div>`).join("")+
    `<div class="plab">Golfer look</div>`+["shirt","cap","pants"].map(k=>`<div class="row" style="padding:7px 10px"><b style="width:52px;text-transform:capitalize">${k==="pants"?"Trousers":k}</b><div style="display:flex;gap:6px;flex-wrap:wrap">${LOOKS[k].map(c=>`<button class="sw${PF.look[k]===c?" on":""}" data-k="${k}" data-c="${c}" style="background:${c}"></button>`).join("")}</div></div>`).join("")+
-   `<p style="font-size:12px;color:#8f98ae;margin:4px 0 0">Earn XP every hole. Tournaments give full XP, practice gives half. Harder tees multiply it.</p><div class="plab">Leaderboard player code</div><div style="font-size:12.5px;color:#c3c9da;text-align:left">Your code: <b style="color:var(--gold);letter-spacing:1px">${lbUid().toUpperCase().match(/.{1,4}/g).join(" ")}</b><br>Playing on your browser or another phone too? Enter this code there so all your scores count as one player.</div><button class="mbtn" id="pfCode" style="margin-top:6px"><b>Use a code from another device</b></button>
+   `<p style="font-size:12px;color:#8f98ae;margin:4px 0 0">Earn XP every hole. Tournaments give full XP, practice gives half. Harder tees multiply it.</p>${POKI?"":`<div class="plab">Leaderboard player code</div><div style="font-size:12.5px;color:#c3c9da;text-align:left">Your code: <b style="color:var(--gold);letter-spacing:1px">${lbUid().toUpperCase().match(/.{1,4}/g).join(" ")}</b><br>Playing on your browser or another phone too? Enter this code there so all your scores count as one player.</div><button class="mbtn" id="pfCode" style="margin-top:6px"><b>Use a code from another device</b></button>`}
    <button class="mbtn" id="pfReset" style="margin-top:8px"><b>🔄 Fresh start</b><span>Reset level, skills, money and clubs (keeps stats and records)</span></button>`,"Back",mainMenu);
   document.querySelectorAll(".sw").forEach(b=>b.onclick=()=>{PF.look[b.dataset.k]=b.dataset.c;savePF();playerMenu();});
   if($("pfCode"))$("pfCode").onclick=()=>{const v=(prompt("Enter the player code from your other device")||"").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -3831,7 +3836,7 @@ function practiceMenu(){
   wire("pT","tee");wire("pP","pro",true);wire("pG","gnd");wire("pC","cond");wire("pW","wind");wire("pH","hole",true);wire("pR","rep",true);if($("pL"))wire("pL","len");nm();
   $("pBack").onclick=pickBack;
 }
-function closeCard(){$("card").classList.remove("on");cardOpen=false;}
+function closeCard(){$("card").classList.remove("on");cardOpen=false;if(WF)WF.resume();}
 // How to play: tabbed guide (shots, spin and shape, putting, levelling up, shop, modes)
 let HOWTAB="shots";
 function howMenu(tab){if(tab)HOWTAB=tab;
