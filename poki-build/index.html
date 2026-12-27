@@ -865,7 +865,7 @@ function holesFor(len){if(COURSE.defs.length!==9||COURSE.custom)return COURSE.ho
 const holeNo=i=>RLEN==="back"?i+10:i+1;
 
 /* ---------------- canvas ---------------- */
-let cv=$("c"),ctx=cv.getContext("2d");const BUILD=77;
+let cv=$("c"),ctx=cv.getContext("2d");const BUILD=78;
 let W=0,H=0,DPR=1,topH=0,safeB=0,cy0=0;
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,3);W=innerWidth||document.documentElement.clientWidth||390;H=innerHeight||document.documentElement.clientHeight||844;
@@ -1535,20 +1535,22 @@ function update(dt){
 
 /* ---------------- camera ---------------- */
 let gview=false;
+// the clear band the camera frames into: below the shot banner, above the buttons and mini-map. Short frames (portal iframes on phones) shrink the margins so the flag isn't hidden
+function camBand(top,bot){let sTop=topH+top,sBot=H-safeB-bot;if(sBot-sTop<260){const ph=H-safeB-topH;sTop=topH+Math.min(top,64);sBot=H-safeB-clamp(ph*0.3,96,bot);}return{sTop,sBot,sh:Math.max(150,sBot-sTop),sc:(sTop+sBot)/2};}
 function setGview(v){gview=!!v;if(gview&&birds){birds=false;$("birds").textContent="🦅 Bird’s-eye";}const b=$("greenBtn");if(b){b.classList.toggle("set",gview);$("greenLab").textContent=gview?"Back":"Green";}}
 function camTarget(){
   const playH=H-topH;
   if(gview&&!drag&&HOLE){// green preview: fill the play area with the green
-    const r=HOLE.green.r*1.5+6,sTop=topH+70,sBot=H-safeB-150;camT.s=Math.min((sBot-sTop)/(2*r),W*0.92/(2*r));camT.x=HOLE.green.x;camT.y=HOLE.green.y+((sTop+sBot)/2-(topH+playH/2))/camT.s;return;}
+    const r=HOLE.green.r*1.5+6,{sTop,sBot}=camBand(70,150);camT.s=Math.min((sBot-sTop)/(2*r),W*0.92/(2*r));camT.x=HOLE.green.x;camT.y=HOLE.green.y+((sTop+sBot)/2-(topH+playH/2))/camT.s;return;}
   if(birds){
     const b=HOLE.bb,bw=b.x1-b.x0,bh=b.y1-b.y0;
-    camT.s=Math.min(playH*0.9/bh,W*0.94/bw);camT.x=(b.x0+b.x1)/2;camT.y=(b.y0+b.y1)/2;return;
+    const B=camBand(64,150);camT.s=Math.min(B.sh*0.94/bh,W*0.94/bw);camT.x=(b.x0+b.x1)/2;camT.y=(b.y0+b.y1)/2-(cy0-B.sc)/camT.s;return;
   }
   if(phase==="aim"||phase==="intro"){
     const dx=HOLE.pin.x-ball.x,dy=HOLE.pin.y-ball.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
     // aiming a draw or fade: ease the camera back so the landing target sits in view below the shot banner
     const SA=drag&&lastAim&&lastAim.ok&&!lastAim.putt&&shapeSel?lastAim:null;
-    const sTop=topH+(SA?112:70),sBot=H-safeB-225,sh=Math.max(200,sBot-sTop),sc=(sTop+sBot)/2;let cx,cyw;
+    const CB=camBand(SA?112:70,225),sTop=CB.sTop,sBot=CB.sBot,sh=CB.sBot-CB.sTop<260?CB.sh:Math.max(200,CB.sBot-CB.sTop),sc=CB.sc;let cx,cyw;
     if(isPutt()){const ss=Math.min(sh/Math.max(Math.abs(dy)*1.3+8,16),(W-60)/Math.max(Math.abs(dx)*1.3+8,16),sh/16);camT.s=Math.max(ss,sh/80);
       cx=(ball.x+HOLE.pin.x)/2;cyw=(ball.y+HOLE.pin.y)/2;}
     else{let reach=Math.min(d,MAXC[lie]||200),vx=ux,vy=uy;if(SA){reach=Math.max(reach,SA.carry*1.05+8);vx=Math.cos(SA.ang);vy=Math.sin(SA.ang);}
@@ -1556,7 +1558,7 @@ function camTarget(){
     aimVis=playH/camT.s;camT.x=cx;camT.y=cyw-(cy0-sc)/camT.s;return;
   }
   // hole-out: swoop in on the golfer's reaction, keeping the hole in shot
-  if(phase==="holed"&&REACT&&time-REACT.at<3.4){const sTop=topH+70,sBot=H-safeB-225,sh=Math.max(200,sBot-sTop),sc=(sTop+sBot)/2;
+  if(phase==="holed"&&REACT&&time-REACT.at<3.4){const CB=camBand(70,225),sh=CB.sBot-CB.sTop<260?CB.sh:Math.max(200,CB.sBot-CB.sTop),sc=CB.sc;
     camT.s=sh/11;camT.x=REACT.x;camT.y=REACT.y+(sc+205-cy0)/camT.s;return;}
   if(phase==="holed")return;
   camT.s=playH/aimVis;camT.x=ball.x+shotDir.x*aimVis*0.12;camT.y=ball.y+shotDir.y*aimVis*0.12;
